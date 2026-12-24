@@ -752,7 +752,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     body.is-fullscreen #settings-panel,
     body.is-fullscreen #train-controls,
     body.is-fullscreen #challenge-controls,
-    body.is-fullscreen #play-feedback-bar,
     body.is-fullscreen #board-footer-hint,
     body.is-fullscreen #analysis-panel #cell-readout {
       display: none !important;
@@ -760,6 +759,57 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 
     body.is-fullscreen #fs-topbar {
       display: flex !important;
+    }
+
+    body.is-fullscreen #analysis-panel {
+      padding-top: 6px !important;
+      padding-bottom: 6px !important;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    body.is-fullscreen #analysis-panel > div:first-child {
+      flex-wrap: nowrap !important;
+    }
+
+    body.is-fullscreen #challenge-status-card #ch-card-detail {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Zero-layout-shift floating feedback toast (works identically in normal & fullscreen) */
+    #play-feedback-bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translate(-50%, -10px);
+      z-index: 70;
+      width: max-content;
+      max-width: min(92vw, 660px);
+      pointer-events: none;
+      margin: 0 !important;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border-left-width: 4px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    #play-feedback-bar.is-visible {
+      opacity: 0.96;
+      transform: translate(-50%, 0);
+    }
+
+    #play-feedback-bar[data-tone="warning"] {
+      border-left-color: var(--warning);
+    }
+
+    #play-feedback-bar[data-tone="success"] {
+      border-left-color: var(--success);
     }
 
     body.is-fullscreen #board-section-wrap {
@@ -1512,10 +1562,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         </div>
       </section>
 
-      <!-- Free-Play Blind Move Feedback Toast -->
-      <section id="play-feedback-bar" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <!-- Free-Play Blind Move Floating Feedback Toast (zero layout shift, non-blocking) -->
+      <section id="play-feedback-bar" role="status" aria-live="polite" class="hidden bg-[var(--card)] border border-[var(--border)] text-xs leading-snug">
         <span id="play-feedback-text"></span>
-        <button id="btn-dismiss-playfb" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">关闭</button>
       </section>
 
       <!-- Free-Play Status Banner (Win / Loss) -->
@@ -4613,11 +4662,52 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       updatePlaySubtitle();
       updateTimerUI();
       elStatusBanner.classList.add('hidden');
-      elPlayFeedbackBar.classList.add('hidden');
+      hidePlayFeedbackToast();
 
       recomputeProbabilities();
       buildBoardDOM();
       renderAll();
+    }
+
+    let playFeedbackHideTimer = null;
+    let playFeedbackFadeTimer = null;
+
+    function hidePlayFeedbackToast() {
+      if (playFeedbackHideTimer !== null) {
+        clearTimeout(playFeedbackHideTimer);
+        playFeedbackHideTimer = null;
+      }
+      if (playFeedbackFadeTimer !== null) {
+        clearTimeout(playFeedbackFadeTimer);
+        playFeedbackFadeTimer = null;
+      }
+      if (!elPlayFeedbackBar) return;
+      elPlayFeedbackBar.classList.remove('is-visible');
+      elPlayFeedbackBar.classList.add('hidden');
+    }
+
+    function showPlayFeedbackToast(html, tone = 'warning', durationMs = 2600) {
+      if (!elPlayFeedbackBar || !elPlayFeedbackText) return;
+      if (playFeedbackHideTimer !== null) {
+        clearTimeout(playFeedbackHideTimer);
+        playFeedbackHideTimer = null;
+      }
+      if (playFeedbackFadeTimer !== null) {
+        clearTimeout(playFeedbackFadeTimer);
+        playFeedbackFadeTimer = null;
+      }
+      elPlayFeedbackText.innerHTML = html;
+      elPlayFeedbackBar.dataset.tone = tone;
+      elPlayFeedbackBar.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        if (elPlayFeedbackBar) elPlayFeedbackBar.classList.add('is-visible');
+      });
+      playFeedbackFadeTimer = setTimeout(() => {
+        if (elPlayFeedbackBar) elPlayFeedbackBar.classList.remove('is-visible');
+        playFeedbackHideTimer = setTimeout(() => {
+          if (elPlayFeedbackBar) elPlayFeedbackBar.classList.add('hidden');
+        }, 180);
+      }, durationMs);
     }
 
     function placeMinesExcluding(firstIdx) {
@@ -4647,10 +4737,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     }
 
     function evaluateFreePlayMove(idx, prevRes) {
-      if (state.isFullscreen) {
-        elPlayFeedbackBar.classList.add('hidden');
-        return;
-      }
       if (!state.livePlayFeedback || state.showProb || !prevRes || !prevRes.hasRevealed) return;
       if (prevRes.safeCount > 0) {
         const info = prevRes.cells.get(idx);
@@ -4658,10 +4744,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           const best = prevRes.bestGuess;
           const br = Math.floor(best.idx / state.cols) + 1, bc = (best.idx % state.cols) + 1;
           const yourLabel = info ? info.label : prevRes.outsideProb.label;
-          elPlayFeedbackText.innerHTML = `<strong style="color:var(--warning)">落子反馈：</strong>刚才盘面存在 <strong>0% 确定安全格</strong>（如 (${br},${bc})），你选择的格子雷率为 <strong>${yourLabel}</strong>。`;
-          elPlayFeedbackBar.classList.remove('hidden');
+          showPlayFeedbackToast(
+            `<strong style="color:var(--warning)">落子反馈：</strong>刚才盘面存在 <strong>0% 确定安全格</strong>（如 (${br},${bc})），你选择的格子雷率为 <strong>${yourLabel}</strong>。`,
+            'warning',
+            2600
+          );
         } else {
-          elPlayFeedbackBar.classList.add('hidden');
+          hidePlayFeedbackToast();
         }
         return;
       }
@@ -4673,10 +4762,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       const diff = Math.max(0, yourVal - best.fmt.value);
       const isOpt = (info && prevRes.minRiskCells.has(idx)) || diff < 0.005;
       const br = Math.floor(best.idx / state.cols) + 1, bc = (best.idx % state.cols) + 1;
-      elPlayFeedbackText.innerHTML = isOpt
-        ? `<strong style="color:var(--success)">🏆 残局最优决策：</strong>你选的格子雷率 <strong>${yourLabel}</strong> 就是当前理论最低风险！`
-        : `<strong style="color:var(--warning)">残局反馈：</strong>你选格雷率 <strong>${yourLabel}</strong>，理论最优在 (${br},${bc}) 仅 <strong>${best.fmt.label}</strong>（风险差 <strong>+${diff.toFixed(2)}%</strong>）。`;
-      elPlayFeedbackBar.classList.remove('hidden');
+      showPlayFeedbackToast(
+        isOpt
+          ? `<strong style="color:var(--success)">🏆 残局最优决策：</strong>你选的格子雷率 <strong>${yourLabel}</strong> 就是当前理论最低风险！`
+          : `<strong style="color:var(--warning)">残局反馈：</strong>你选格雷率 <strong>${yourLabel}</strong>，理论最优在 (${br},${bc}) 仅 <strong>${best.fmt.label}</strong>（风险差 <strong>+${diff.toFixed(2)}%</strong>）。`,
+        isOpt ? 'success' : 'warning',
+        2600
+      );
     }
 
     function capturePreLossSnapshot(hitIdx, prevRes) {
@@ -4722,16 +4814,18 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           if (state.statsTrackable) {
             statsManager.onBoardGenerated(state.mines, state.numbers, state.rows, state.cols);
           }
-          if (!state.isFullscreen) {
-            elPlayFeedbackText.innerHTML = `<strong style="color:var(--success)">✨ 防二选一保护已触发：</strong>该未开连通区仅有 ${symmetricSwap.optionCount} 个完全等概率选项（均为 <strong>${symmetricSwap.probLabel}</strong>），已合法重排确保所开必安全！`;
-            elPlayFeedbackBar.classList.remove('hidden');
-          }
+          showPlayFeedbackToast(
+            `<strong style="color:var(--success)">✨ 防二选一保护已触发：</strong>该未开连通区仅有 ${symmetricSwap.optionCount} 个完全等概率选项（均为 <strong>${symmetricSwap.probLabel}</strong>），已合法重排确保所开必安全！`,
+            'success',
+            2600
+          );
         } else {
           evaluateFreePlayMove(idx, prevRes);
         }
       }
 
       if (state.mines[idx]) {
+        hidePlayFeedbackToast();
         capturePreLossSnapshot(idx, prevRes);
         state.revealed[idx] = true;
         state.explodedIdx = idx;
@@ -4774,13 +4868,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
             if (state.statsTrackable) {
               statsManager.onBoardGenerated(state.mines, state.numbers, state.rows, state.cols);
             }
-            if (!state.isFullscreen) {
-              elPlayFeedbackText.innerHTML = `<strong style="color:var(--success)">✨ 防二选一保护已触发：</strong>和弦开格所在连通区仅有 ${swapRes.optionCount} 个完全等概率选项（均为 <strong>${swapRes.probLabel}</strong>），已合法重排确保所开必安全！`;
-              elPlayFeedbackBar.classList.remove('hidden');
-            }
+            showPlayFeedbackToast(
+              `<strong style="color:var(--success)">✨ 防二选一保护已触发：</strong>和弦开格所在连通区仅有 ${swapRes.optionCount} 个完全等概率选项（均为 <strong>${swapRes.probLabel}</strong>），已合法重排确保所开必安全！`,
+              'success',
+              2600
+            );
           }
         }
         if (state.mines[nb]) {
+          hidePlayFeedbackToast();
           capturePreLossSnapshot(nb, prevResult);
           state.revealed[nb] = true; state.explodedIdx = nb;
           state.status = 'lost'; stopTimer();
@@ -5297,7 +5393,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       recomputeProbabilities();
       elSubtitle.textContent = `单步训练 · ${diff.name} ${rows}×${cols} (${totalMines}雷) · ${CAT_INFO[catId].name} · ${sourceLabel}`;
       elStatusBanner.classList.add('hidden');
-      elPlayFeedbackBar.classList.add('hidden');
+      hidePlayFeedbackToast();
 
       buildBoardDOM();
       renderAll();
@@ -5405,6 +5501,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     let cellEls = [];
     let longPressTimer = null;
     let longPressTriggered = false;
+    let lastLongPressAt = 0;
+    let activePointerId = null;
+    let pointerDownIdx = -1;
     let pointerStartX = 0;
     let pointerStartY = 0;
     let pointerMoved = false;
@@ -5541,7 +5640,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         elBtnFullscreen.classList.toggle('btn-vivid-primary', nextFs);
       }
       if (nextFs) {
-        if (elPlayFeedbackBar) elPlayFeedbackBar.classList.add('hidden');
+        hidePlayFeedbackToast();
         state.preFullscreenCellSize = state.cellSize;
         state.nativeFsActive = false;
         state.fsEnteredAt = Date.now();
@@ -5591,6 +5690,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 
         btn.addEventListener('pointerdown', (e) => {
           if (e.button === 2) return;
+          clearLP();
+          activePointerId = e.pointerId;
+          pointerDownIdx = i;
           longPressTriggered = false;
           pointerMoved = false;
           pointerStartX = e.clientX;
@@ -5599,8 +5701,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           if (state.activeTab === 'play' && !state.firstClickDone) return;
           if ((state.mode === 'dig' || state.mode === 'flag') && !state.revealed[i]) {
             longPressTimer = setTimeout(() => {
-              if (pointerMoved) return;
+              if (pointerMoved || pointerDownIdx !== i) return;
               longPressTriggered = true;
+              lastLongPressAt = performance.now();
+              pointerDownIdx = -1;
               triggerSecondaryTouchAction(i);
               if (navigator.vibrate) navigator.vibrate(15);
             }, 300);
@@ -5608,20 +5712,42 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         });
 
         btn.addEventListener('pointermove', (e) => {
-          if (longPressTimer === null) return;
+          if (activePointerId !== null && e.pointerId !== activePointerId) return;
           if (Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY) > 10) {
             pointerMoved = true;
             clearLP();
           }
         });
 
-        btn.addEventListener('pointerup', clearLP);
+        btn.addEventListener('pointerup', (e) => {
+          if (activePointerId !== null && e.pointerId !== activePointerId) return;
+          clearLP();
+          activePointerId = null;
+        });
         btn.addEventListener('pointerleave', clearLP);
-        btn.addEventListener('pointercancel', clearLP);
+        btn.addEventListener('pointercancel', () => {
+          clearLP();
+          activePointerId = null;
+          pointerDownIdx = -1;
+        });
 
         btn.addEventListener('click', () => {
-          if (longPressTriggered) { longPressTriggered = false; return; }
-          if (pointerMoved) { pointerMoved = false; return; }
+          if (longPressTriggered || (performance.now() - lastLongPressAt < 380)) {
+            longPressTriggered = false;
+            pointerDownIdx = -1;
+            return;
+          }
+          if (pointerMoved) {
+            pointerMoved = false;
+            pointerDownIdx = -1;
+            return;
+          }
+          // Guard against lingering/shifted taps where pointerdown started on a different cell
+          if (pointerDownIdx >= 0 && pointerDownIdx !== i) {
+            pointerDownIdx = -1;
+            return;
+          }
+          pointerDownIdx = -1;
           handleCellClick(i);
         });
 
@@ -6402,7 +6528,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     elBtnNewGame.addEventListener('click', () => initGame());
     document.getElementById('btn-fs-newgame').addEventListener('click', () => initGame());
     document.getElementById('btn-banner-restart').addEventListener('click', () => initGame());
-    document.getElementById('btn-dismiss-playfb').addEventListener('click', () => elPlayFeedbackBar.classList.add('hidden'));
 
     modeButtons.dig.addEventListener('click', () => { state.mode = 'dig'; state.selectedIdx = -1; savePrefs(); renderAll(); });
     modeButtons.flag.addEventListener('click', () => { state.mode = 'flag'; state.selectedIdx = -1; savePrefs(); renderAll(); });
@@ -6442,7 +6567,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       state.livePlayFeedback = !state.livePlayFeedback;
       elBtnToggleLiveFb.setAttribute('aria-checked', String(state.livePlayFeedback));
       elLiveFbSwitchTrack.dataset.checked = String(state.livePlayFeedback);
-      if (!state.livePlayFeedback) elPlayFeedbackBar.classList.add('hidden');
+      if (!state.livePlayFeedback) hidePlayFeedbackToast();
     });
 
     // Tile Color Theme Swatches & Custom Picker
