@@ -102,10 +102,11 @@
   }
 
   class StatsUIController {
-    constructor({ statsManager, onRestart, getCurrentDiff }) {
+    constructor({ statsManager, onRestart, getCurrentDiff, onReviewProb }) {
       this.stats = statsManager;
       this.onRestart = onRestart || (() => {});
       this.getCurrentDiff = getCurrentDiff || (() => 'expert');
+      this.onReviewProb = typeof onReviewProb === 'function' ? onReviewProb : null;
       this.activeDiff = 'expert';
       this.activeTooltipKey = null;
       this.glossaryExpanded = false;
@@ -136,6 +137,7 @@
             <div id="settle-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono tabular-nums text-xs"></div>
             <div id="settle-extra" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></div>
             <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--card-border)] text-xs">
+              <button id="btn-settle-reviewprob" type="button" class="hidden px-3 py-1.5 rounded-lg font-semibold cursor-pointer border" style="background:rgba(37,99,235,0.12);color:#2563eb;border-color:rgba(37,99,235,0.45);">🔍 复盘外两层概率</button>
               <button id="btn-settle-viewboard" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold cursor-pointer">查看棋盘</button>
               <button id="btn-settle-openstats" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold cursor-pointer">📊 数据看板</button>
               <button id="btn-settle-restart" type="button" class="px-3.5 py-1.5 rounded-lg btn-vivid-primary font-semibold cursor-pointer">再来一局</button>
@@ -239,6 +241,7 @@
       this.elSettlePbRow = document.getElementById('settle-pb-row');
       this.elSettleGrid = document.getElementById('settle-grid');
       this.elSettleExtra = document.getElementById('settle-extra');
+      this.elBtnSettleReviewProb = document.getElementById('btn-settle-reviewprob');
 
       this.elStatsOverlay = document.getElementById('pro-stats-overlay');
       this.elKpiGrid = document.getElementById('stats-kpi-grid');
@@ -255,6 +258,12 @@
       // Event bindings
       document.getElementById('btn-settle-close').addEventListener('click', () => this.closeSettlement());
       document.getElementById('btn-settle-viewboard').addEventListener('click', () => this.closeSettlement());
+      if (this.elBtnSettleReviewProb) {
+        this.elBtnSettleReviewProb.addEventListener('click', () => {
+          this.closeSettlement();
+          if (this.onReviewProb) this.onReviewProb();
+        });
+      }
       document.getElementById('btn-settle-restart').addEventListener('click', () => {
         this.closeSettlement();
         this.onRestart();
@@ -377,6 +386,10 @@
       this.elSettleExtra.textContent = extraNote || (record.diffKey === 'custom'
         ? '提示：当前为自定义棋盘，战绩已展示但不计入标准初/中/高级排行榜。'
         : '提示：本局已自动记入对应难度历史战绩与趋势图。');
+
+      if (this.elBtnSettleReviewProb) {
+        this.elBtnSettleReviewProb.classList.toggle('hidden', record.won || !this.onReviewProb);
+      }
 
       this.elSettleOverlay.classList.remove('hidden');
     }

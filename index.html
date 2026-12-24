@@ -752,6 +752,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     body.is-fullscreen #settings-panel,
     body.is-fullscreen #train-controls,
     body.is-fullscreen #challenge-controls,
+    body.is-fullscreen #play-feedback-bar,
     body.is-fullscreen #board-footer-hint,
     body.is-fullscreen #analysis-panel #cell-readout {
       display: none !important;
@@ -1109,6 +1110,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         <span id="fs-board-info" class="text-[var(--muted-foreground)] hidden sm:inline">9×9</span>
       </div>
       <div class="flex items-center gap-1.5">
+        <button id="btn-fs-reviewprob" type="button" class="hidden px-2.5 py-1 rounded-lg font-semibold cursor-pointer border" style="background:rgba(37,99,235,0.14);color:#2563eb;border-color:rgba(37,99,235,0.45);">🔍 复盘概率</button>
         <button id="btn-fs-stats" type="button" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold cursor-pointer">📊 战绩</button>
         <button id="btn-fs-newgame" type="button" class="px-2.5 py-1 rounded-lg btn-vivid-primary font-semibold cursor-pointer hover:opacity-90">新局</button>
         <button id="btn-fs-fit" type="button" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold cursor-pointer">📐 适配全盘</button>
@@ -1525,7 +1527,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
             <p id="status-desc" class="text-[var(--muted-foreground)]"></p>
           </div>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-banner-reviewprob" type="button" class="hidden px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer border" style="background:rgba(37,99,235,0.12);color:#2563eb;border-color:rgba(37,99,235,0.45);">
+            🔍 复盘外两层概率
+          </button>
           <button id="btn-banner-settle" type="button" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold cursor-pointer hover:border-[var(--primary)]">
             📊 本局结算
           </button>
@@ -2627,10 +2632,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
   }
 
   class StatsUIController {
-    constructor({ statsManager, onRestart, getCurrentDiff }) {
+    constructor({ statsManager, onRestart, getCurrentDiff, onReviewProb }) {
       this.stats = statsManager;
       this.onRestart = onRestart || (() => {});
       this.getCurrentDiff = getCurrentDiff || (() => 'expert');
+      this.onReviewProb = typeof onReviewProb === 'function' ? onReviewProb : null;
       this.activeDiff = 'expert';
       this.activeTooltipKey = null;
       this.glossaryExpanded = false;
@@ -2661,6 +2667,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
             <div id="settle-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono tabular-nums text-xs"></div>
             <div id="settle-extra" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></div>
             <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--card-border)] text-xs">
+              <button id="btn-settle-reviewprob" type="button" class="hidden px-3 py-1.5 rounded-lg font-semibold cursor-pointer border" style="background:rgba(37,99,235,0.12);color:#2563eb;border-color:rgba(37,99,235,0.45);">🔍 复盘外两层概率</button>
               <button id="btn-settle-viewboard" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold cursor-pointer">查看棋盘</button>
               <button id="btn-settle-openstats" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold cursor-pointer">📊 数据看板</button>
               <button id="btn-settle-restart" type="button" class="px-3.5 py-1.5 rounded-lg btn-vivid-primary font-semibold cursor-pointer">再来一局</button>
@@ -2764,6 +2771,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       this.elSettlePbRow = document.getElementById('settle-pb-row');
       this.elSettleGrid = document.getElementById('settle-grid');
       this.elSettleExtra = document.getElementById('settle-extra');
+      this.elBtnSettleReviewProb = document.getElementById('btn-settle-reviewprob');
 
       this.elStatsOverlay = document.getElementById('pro-stats-overlay');
       this.elKpiGrid = document.getElementById('stats-kpi-grid');
@@ -2780,6 +2788,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       // Event bindings
       document.getElementById('btn-settle-close').addEventListener('click', () => this.closeSettlement());
       document.getElementById('btn-settle-viewboard').addEventListener('click', () => this.closeSettlement());
+      if (this.elBtnSettleReviewProb) {
+        this.elBtnSettleReviewProb.addEventListener('click', () => {
+          this.closeSettlement();
+          if (this.onReviewProb) this.onReviewProb();
+        });
+      }
       document.getElementById('btn-settle-restart').addEventListener('click', () => {
         this.closeSettlement();
         this.onRestart();
@@ -2902,6 +2916,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       this.elSettleExtra.textContent = extraNote || (record.diffKey === 'custom'
         ? '提示：当前为自定义棋盘，战绩已展示但不计入标准初/中/高级排行榜。'
         : '提示：本局已自动记入对应难度历史战绩与趋势图。');
+
+      if (this.elBtnSettleReviewProb) {
+        this.elBtnSettleReviewProb.classList.toggle('hidden', record.won || !this.onReviewProb);
+      }
 
       this.elSettleOverlay.classList.remove('hidden');
     }
@@ -4283,6 +4301,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       status: 'ready',
       explodedIdx: -1,
       lastClickProbInfo: null,
+      playReviewProbMode: false,
+      lostPreSolverResult: null,
+      lostPreRevealed: null,
       startTimeMs: 0,
       elapsedMs: 0,
       timerRaf: null,
@@ -4340,6 +4361,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     const elFsTimer = document.getElementById('fs-timer-display');
     const elFsTimerWrap = document.getElementById('fs-timer-wrap');
     const elFsBoardInfo = document.getElementById('fs-board-info');
+    const elBtnFsReviewProb = document.getElementById('btn-fs-reviewprob');
+    const elBtnBannerReviewProb = document.getElementById('btn-banner-reviewprob');
     const elBtnSettings = document.getElementById('btn-toggle-settings');
     const elBtnNewGame = document.getElementById('btn-new-game');
     const elSettingsPanel = document.getElementById('settings-panel');
@@ -4472,6 +4495,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     function isProbVisibleNow() {
       if (state.activeTab === 'train') return state.trainPhase === 'revealed';
       if (state.activeTab === 'challenge') return state.chPhase === 'round_end' && state.chReviewProbMode;
+      if (state.activeTab === 'play' && state.status === 'lost') return state.playReviewProbMode;
       return state.showProb;
     }
 
@@ -4479,7 +4503,32 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       if (state.activeTab === 'challenge' && state.chPhase === 'round_end' && state.chReviewProbMode) {
         return state.chLastPreMoveSolver || state.solverResult;
       }
+      if (state.activeTab === 'play' && state.status === 'lost' && state.playReviewProbMode) {
+        return state.lostPreSolverResult || state.solverResult;
+      }
       return state.solverResult;
+    }
+
+    function syncProbSwitchVisual(checked) {
+      elBtnToggleProb.setAttribute('aria-checked', String(checked));
+      elProbSwitchTrack.dataset.checked = String(checked);
+    }
+
+    function togglePlayLostReview(forceMode) {
+      if (state.activeTab !== 'play' || state.status !== 'lost') return;
+      const next = typeof forceMode === 'boolean' ? forceMode : !state.playReviewProbMode;
+      state.playReviewProbMode = next;
+      syncProbSwitchVisual(next);
+      if (next && state.explodedIdx >= 0) {
+        state.selectedIdx = state.explodedIdx;
+      }
+      applyGridSizing();
+      renderAll();
+      if (state.isFullscreen) {
+        requestAnimationFrame(() => {
+          if (state.isFullscreen) fitBoardToViewport();
+        });
+      }
     }
 
     function recomputeProbabilities() {
@@ -4545,6 +4594,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       state.status = 'ready';
       state.explodedIdx = -1;
       state.lastClickProbInfo = null;
+      state.playReviewProbMode = false;
+      state.lostPreSolverResult = null;
+      state.lostPreRevealed = null;
+      syncProbSwitchVisual(state.showProb);
       state.startTimeMs = 0;
       state.elapsedMs = 0;
       state.isNewRecord = false;
@@ -4594,6 +4647,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     }
 
     function evaluateFreePlayMove(idx, prevRes) {
+      if (state.isFullscreen) {
+        elPlayFeedbackBar.classList.add('hidden');
+        return;
+      }
       if (!state.livePlayFeedback || state.showProb || !prevRes || !prevRes.hasRevealed) return;
       if (prevRes.safeCount > 0) {
         const info = prevRes.cells.get(idx);
@@ -4622,12 +4679,28 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       elPlayFeedbackBar.classList.remove('hidden');
     }
 
+    function capturePreLossSnapshot(hitIdx, prevRes) {
+      state.lostPreRevealed = state.revealed.slice();
+      const solverSnap = (prevRes && prevRes.hasRevealed)
+        ? prevRes
+        : solveMinesweeperProbabilities({
+            rows: state.rows,
+            cols: state.cols,
+            totalMines: state.totalMines,
+            revealed: state.lostPreRevealed,
+            numbers: state.numbers,
+          });
+      state.lostPreSolverResult = solverSnap;
+      state.playReviewProbMode = false;
+      state.lastClickProbInfo = solverSnap ? (solverSnap.cells.get(hitIdx) || null) : null;
+      syncProbSwitchVisual(false);
+    }
+
     function revealCellPlay(idx) {
       if (state.status === 'won' || state.status === 'lost' || state.flagged[idx]) return;
       if (state.revealed[idx]) { chordCellPlay(idx); return; }
 
       const prevRes = state.solverResult;
-      const priorProb = prevRes?.cells.get(idx) || null;
       let symmetricSwap = { triggered: false, swapped: false };
 
       if (state.statsTrackable) statsManager.recordClick('lcl');
@@ -4649,17 +4722,19 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           if (state.statsTrackable) {
             statsManager.onBoardGenerated(state.mines, state.numbers, state.rows, state.cols);
           }
-          elPlayFeedbackText.innerHTML = `<strong style="color:var(--success)">✨ 防二选一保护已触发：</strong>该未开连通区仅有 ${symmetricSwap.optionCount} 个完全等概率选项（均为 <strong>${symmetricSwap.probLabel}</strong>），已合法重排确保所开必安全！`;
-          elPlayFeedbackBar.classList.remove('hidden');
+          if (!state.isFullscreen) {
+            elPlayFeedbackText.innerHTML = `<strong style="color:var(--success)">✨ 防二选一保护已触发：</strong>该未开连通区仅有 ${symmetricSwap.optionCount} 个完全等概率选项（均为 <strong>${symmetricSwap.probLabel}</strong>），已合法重排确保所开必安全！`;
+            elPlayFeedbackBar.classList.remove('hidden');
+          }
         } else {
           evaluateFreePlayMove(idx, prevRes);
         }
       }
 
       if (state.mines[idx]) {
+        capturePreLossSnapshot(idx, prevRes);
         state.revealed[idx] = true;
         state.explodedIdx = idx;
-        state.lastClickProbInfo = priorProb;
         state.status = 'lost';
         stopTimer();
         finalizePlayStats(false);
@@ -4699,13 +4774,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
             if (state.statsTrackable) {
               statsManager.onBoardGenerated(state.mines, state.numbers, state.rows, state.cols);
             }
-            elPlayFeedbackText.innerHTML = `<strong style="color:var(--success)">✨ 防二选一保护已触发：</strong>和弦开格所在连通区仅有 ${swapRes.optionCount} 个完全等概率选项（均为 <strong>${swapRes.probLabel}</strong>），已合法重排确保所开必安全！`;
-            elPlayFeedbackBar.classList.remove('hidden');
+            if (!state.isFullscreen) {
+              elPlayFeedbackText.innerHTML = `<strong style="color:var(--success)">✨ 防二选一保护已触发：</strong>和弦开格所在连通区仅有 ${swapRes.optionCount} 个完全等概率选项（均为 <strong>${swapRes.probLabel}</strong>），已合法重排确保所开必安全！`;
+              elPlayFeedbackBar.classList.remove('hidden');
+            }
           }
         }
         if (state.mines[nb]) {
+          capturePreLossSnapshot(nb, prevResult);
           state.revealed[nb] = true; state.explodedIdx = nb;
-          state.lastClickProbInfo = prevResult?.cells.get(nb) || null;
           state.status = 'lost'; stopTimer();
           finalizePlayStats(false);
           renderAll();
@@ -5464,6 +5541,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         elBtnFullscreen.classList.toggle('btn-vivid-primary', nextFs);
       }
       if (nextFs) {
+        if (elPlayFeedbackBar) elPlayFeedbackBar.classList.add('hidden');
         state.preFullscreenCellSize = state.cellSize;
         state.nativeFsActive = false;
         state.fsEnteredAt = Date.now();
@@ -5603,6 +5681,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       }
 
       // Free Play
+      if (state.status === 'lost' && state.playReviewProbMode) {
+        state.selectedIdx = state.selectedIdx === idx ? -1 : idx;
+        updateCellReadout(idx); renderBoardCells(); return;
+      }
       if (state.mode === 'inspect') {
         state.selectedIdx = state.selectedIdx === idx ? -1 : idx;
         updateCellReadout(idx); renderBoardCells(); return;
@@ -5858,20 +5940,24 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         return;
       }
       const info = res.cells.get(idx);
+      const isPlayRev = state.activeTab === 'play' && state.status === 'lost' && state.playReviewProbMode;
+      const effRevealed = isPlayRev && state.lostPreRevealed ? state.lostPreRevealed[idx] : state.revealed[idx];
       if (info) {
         const layerLabel = info.layer === 1 ? '外第 1 层（边界约束）' : '外第 2 层（全局余雷影响）';
         const flagNote = state.flagged[idx] ? ' · 已标旗' : '';
-        elReadoutMain.textContent = `坐标 (${r}, ${c}) · ${layerLabel}${flagNote} → 精确雷率：${info.detail}`;
+        const explodedNote = isPlayRev && idx === state.explodedIdx ? ' · 💥踩雷点' : (isPlayRev && state.mines[idx] ? ' · 💣实际为雷' : '');
+        elReadoutMain.textContent = `坐标 (${r}, ${c}) · ${layerLabel}${flagNote}${explodedNote} → 精确雷率：${info.detail}`;
         elReadoutMeta.textContent = `全局合法方案：${formatBigCount(res.totalConfigurations)}`;
         return;
       }
-      if (state.revealed[idx]) {
+      if (effRevealed) {
         const num = state.numbers[idx];
         elReadoutMain.textContent = `坐标 (${r}, ${c}) · 已翻开${num > 0 ? `，周围有 ${num} 颗雷` : '（空白）'}`;
         elReadoutMeta.textContent = '';
         return;
       }
-      elReadoutMain.textContent = `坐标 (${r}, ${c}) · 位于外两层之外（第 3 层及以上，外层统一雷率 ${res.outsideProb.label}）`;
+      const outExplodedNote = isPlayRev && idx === state.explodedIdx ? ' · 💥踩雷点' : (isPlayRev && state.mines[idx] ? ' · 💣实际为雷' : '');
+      elReadoutMain.textContent = `坐标 (${r}, ${c}) · 位于外两层之外（第 3 层及以上，外层统一雷率 ${res.outsideProb.label}）${outExplodedNote}`;
       elReadoutMeta.textContent = `全局合法方案：${formatBigCount(res.totalConfigurations)}`;
     }
 
@@ -5928,6 +6014,20 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     }
 
     function renderStatusBanner() {
+      const isPlayLost = state.activeTab === 'play' && state.status === 'lost';
+      if (elBtnFsReviewProb) {
+        elBtnFsReviewProb.classList.toggle('hidden', !isPlayLost);
+        if (isPlayLost) {
+          elBtnFsReviewProb.textContent = state.playReviewProbMode ? '💣 看全部雷' : '🔍 复盘概率';
+        }
+      }
+      if (elBtnBannerReviewProb) {
+        elBtnBannerReviewProb.classList.toggle('hidden', !isPlayLost);
+        if (isPlayLost) {
+          elBtnBannerReviewProb.textContent = state.playReviewProbMode ? '💣 查看全部雷位' : '🔍 复盘外两层概率';
+        }
+      }
+
       if (state.activeTab !== 'play' || (state.status !== 'won' && state.status !== 'lost')) {
         elStatusBanner.classList.add('hidden');
         return;
@@ -5945,14 +6045,37 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           : (bestSec !== undefined ? ` · 最佳 ${bestSec.toFixed(2)}s` : '');
         elStatusTitle.textContent = `恭喜排雷成功！通关用时 ${secStr} 秒`;
         elStatusDesc.textContent = `${state.rows}×${state.cols}（${state.totalMines} 雷）· 精确计时 ${formatElapsedPrecise(state.elapsedMs)}${pbText}`;
+      } else if (state.playReviewProbMode) {
+        elStatusBanner.style.backgroundColor = 'rgba(37, 99, 235, 0.12)';
+        elStatusBanner.style.borderColor = '#2563eb';
+        elStatusIcon.textContent = '🔍';
+        elStatusTitle.textContent = '踩雷前外两层概率复盘（蓝框 💥你=踩雷点 · 绿框 ★=当时最优）';
+        const pre = state.lostPreSolverResult;
+        const clickInfo = state.lastClickProbInfo || (pre ? pre.outsideProb : null);
+        const hr = state.explodedIdx >= 0 ? Math.floor(state.explodedIdx / state.cols) + 1 : 0;
+        const hc = state.explodedIdx >= 0 ? (state.explodedIdx % state.cols) + 1 : 0;
+        if (pre && pre.bestGuess && clickInfo) {
+          const bg = pre.bestGuess;
+          const br = Math.floor(bg.idx / state.cols) + 1, bc = (bg.idx % state.cols) + 1;
+          const diff = Math.max(0, clickInfo.value - bg.fmt.value);
+          if (pre.safeCount > 0) {
+            elStatusDesc.textContent = `你点了 (${hr},${hc}) 雷率 ${clickInfo.label}；当时盘面存在 ${pre.safeCount} 个 0% 必安全格（如 (${br},${bc})），点击任意格可看四位小数详情。`;
+          } else if (pre.minRiskCells.has(state.explodedIdx) || diff < 0.005) {
+            elStatusDesc.textContent = `你点的 (${hr},${hc}) 雷率 ${clickInfo.label} 已是当时理论最优格 ★，纯属小概率运气！点击任意格可看详细概率。`;
+          } else {
+            elStatusDesc.textContent = `你点了 (${hr},${hc}) 雷率 ${clickInfo.label}，当时理论最优在 (${br},${bc}) 仅 ${bg.fmt.label}（风险差 +${diff.toFixed(2)}%）。`;
+          }
+        } else {
+          elStatusDesc.textContent = '正在显示踩雷前的外两层精确概率，点击任意格可查看四位小数详情，或切回「💣 查看全部雷位」。';
+        }
       } else {
         elStatusBanner.style.backgroundColor = 'rgba(220, 38, 38, 0.14)';
         elStatusBanner.style.borderColor = 'var(--error)';
         elStatusIcon.textContent = '💥';
         elStatusTitle.textContent = '踩到地雷了';
         elStatusDesc.textContent = state.lastClickProbInfo
-          ? `用时 ${(state.elapsedMs / 1000).toFixed(2)}s · 该格点击前精确雷率为 ${state.lastClickProbInfo.label}（${state.lastClickProbInfo.detail}）`
-          : `用时 ${(state.elapsedMs / 1000).toFixed(2)}s · 已揭晓全部地雷位置，可复盘或直接重开一局。`;
+          ? `用时 ${(state.elapsedMs / 1000).toFixed(2)}s · 该格点击前精确雷率为 ${state.lastClickProbInfo.label}（${state.lastClickProbInfo.detail}）· 点右侧「🔍 复盘外两层概率」可查看踩雷前全局概率`
+          : `用时 ${(state.elapsedMs / 1000).toFixed(2)}s · 已揭晓全部地雷位置，点「🔍 复盘外两层概率」可复盘提高。`;
       }
     }
 
@@ -5964,19 +6087,20 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       const isTrainRevealed = state.activeTab === 'train' && state.trainPhase === 'revealed';
       const isChPlaying = state.activeTab === 'challenge' && state.chPhase === 'playing';
       const isChReviewProb = state.activeTab === 'challenge' && state.chPhase === 'round_end' && state.chReviewProbMode;
+      const isPlayReviewProb = state.activeTab === 'play' && state.status === 'lost' && state.playReviewProbMode;
       const isLostTruthView =
-        (state.activeTab === 'play' && state.status === 'lost') ||
+        (state.activeTab === 'play' && state.status === 'lost' && !state.playReviewProbMode) ||
         (state.activeTab === 'challenge' && state.chPhase === 'round_end' && state.status === 'lost' && !state.chReviewProbMode);
       const isWonTruthView =
         (state.activeTab === 'challenge' && state.chPhase === 'round_end' && state.status === 'won' && !state.chReviewProbMode);
 
-      const showBestStar = showProbNow && !isLostTruthView && !isWonTruthView && res && res.hasRevealed && (res.safeCount === 0 || isChReviewProb) && res.minRiskCells.size > 0;
+      const showBestStar = showProbNow && !isLostTruthView && !isWonTruthView && res && res.hasRevealed && (res.safeCount === 0 || isChReviewProb || isPlayReviewProb) && res.minRiskCells.size > 0;
 
       for (let i = 0; i < N; i++) {
         const el = cellEls[i];
         if (!el) continue;
 
-        const isRev = state.revealed[i];
+        const isRev = isPlayReviewProb && state.lostPreRevealed ? state.lostPreRevealed[i] : state.revealed[i];
         const isFlag = state.flagged[i];
         const isMine = state.mines[i];
         const probInfo = res ? res.cells.get(i) : null;
@@ -6002,6 +6126,37 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
             cls += ' cell-hidden';
             if (isTargetL1) { cls += ' cell-target-l1'; html = '<span class="badge-corner-tl" style="color:#fde047">目</span>'; }
           }
+        } else if (isPlayReviewProb && !isRev) {
+          cls += ' cell-hidden';
+          const isUser = i === state.explodedIdx;
+          const isBest = Boolean(res && res.minRiskCells && res.minRiskCells.has(i));
+          if (probInfo) {
+            if (probInfo.layer === 2) cls += ' cell-layer2';
+            if (probInfo.certainty === 'safe') cls += ' cell-prob-safe';
+            else if (probInfo.certainty === 'mine') cls += ' cell-prob-mine';
+            else if (probInfo.value < 20) cls += ' cell-prob-low';
+            else if (probInfo.value < 45) cls += ' cell-prob-mid';
+            else cls += ' cell-prob-high';
+
+            const layerTag = probInfo.layer === 2 ? '<span class="badge-corner-tl">L2</span>' : '';
+            let trTag = '';
+            if (isBest) trTag = '<span class="badge-corner-tr" style="color:#d97706">★</span>';
+            else if (isMine && !isUser) trTag = '<span class="badge-corner-tr">💣</span>';
+            else if (isFlag) trTag = '<span class="badge-corner-tr">🚩</span>';
+            const blTag = isUser ? '<span class="badge-corner-bl" style="color:#dc2626">💥你</span>' : '';
+            html = `${layerTag}${trTag}${blTag}<span class="prob-text">${probInfo.label}</span>`;
+          } else if (isUser && res && res.outsideProb) {
+            cls += res.outsideProb.value < 20 ? ' cell-prob-low' : (res.outsideProb.value < 45 ? ' cell-prob-mid' : ' cell-prob-high');
+            html = `<span class="badge-corner-bl" style="color:#dc2626">💥你</span><span class="prob-text">${res.outsideProb.label}</span>`;
+          } else if (isMine) {
+            html = `<span class="badge-corner-tr" style="opacity:0.78">💣</span>${isFlag ? '<span class="cell-icon">🚩</span>' : ''}`;
+          } else if (isFlag) {
+            html = '<span class="cell-icon">🚩</span>';
+          }
+
+          if (isUser && isBest) cls += ' cell-user-and-best';
+          else if (isUser) cls += ' cell-user-pick';
+          else if (isBest) cls += ' cell-best-pick';
         } else if (isChReviewProb && probInfo) {
           // Show pre-last-move probability overlay (even on the exploded cell!)
           cls += ' cell-hidden';
@@ -6273,9 +6428,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     });
 
     elBtnToggleProb.addEventListener('click', () => {
+      if (state.activeTab === 'play' && state.status === 'lost') {
+        togglePlayLostReview();
+        return;
+      }
       state.showProb = !state.showProb;
-      elBtnToggleProb.setAttribute('aria-checked', String(state.showProb));
-      elProbSwitchTrack.dataset.checked = String(state.showProb);
+      syncProbSwitchVisual(state.showProb);
       applyGridSizing();
       renderAll();
     });
@@ -6657,6 +6815,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       statsManager,
       onRestart: () => initGame(),
       getCurrentDiff: () => window.MinesweeperStats.classifyDifficulty(state.rows, state.cols, state.totalMines),
+      onReviewProb: () => togglePlayLostReview(true),
     });
 
     const openCurrentStats = () => {
@@ -6665,6 +6824,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     };
     document.getElementById('btn-open-stats').addEventListener('click', openCurrentStats);
     document.getElementById('btn-fs-stats').addEventListener('click', openCurrentStats);
+    if (elBtnBannerReviewProb) elBtnBannerReviewProb.addEventListener('click', () => togglePlayLostReview());
+    if (elBtnFsReviewProb) elBtnFsReviewProb.addEventListener('click', () => togglePlayLostReview());
     document.getElementById('btn-banner-settle').addEventListener('click', () => {
       if (state.lastStatsResult && statsUI) statsUI.showSettlement(state.lastStatsResult);
       else openCurrentStats();
