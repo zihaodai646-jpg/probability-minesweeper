@@ -91,15 +91,18 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 /* Spacing */
 .mx-auto { margin-left: auto; margin-right: auto; }
 .ml-auto { margin-left: auto; }
+.ml-1 { margin-left: 0.25rem; }
 .mr-1 { margin-right: 0.25rem; }
+.mb-2 { margin-bottom: 0.5rem; }
 .mt-0\.5 { margin-top: 0.125rem; }
 .mt-1\.5 { margin-top: 0.375rem; }
 .mt-2\.5 { margin-top: 0.625rem; }
 .p-0\.5 { padding: 0.125rem; }
 .p-1 { padding: 0.25rem; }
+.p-2 { padding: 0.5rem; }
 .p-2\.5 { padding: 0.625rem; }
 .p-3 { padding: 0.75rem; }
-.p-3\.5 { padding: 0.875rem; }
+.p-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; padding-top: 0.875rem; padding-bottom: 0.875rem; }
 .p-4 { padding: 1rem; }
 .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
 .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
@@ -112,9 +115,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
 .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
 .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.pt-1 { padding-top: 0.25rem; }
 .pt-1\.5 { padding-top: 0.375rem; }
 .pt-2 { padding-top: 0.5rem; }
 .pt-2\.5 { padding-top: 0.625rem; }
+.pb-2 { padding-bottom: 0.5rem; }
 .pb-2\.5 { padding-bottom: 0.625rem; }
 .pl-2 { padding-left: 0.5rem; }
 .pr-2 { padding-right: 0.5rem; }
@@ -140,6 +145,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
 .text-base { font-size: 1rem; line-height: 1.5rem; }
 .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+.text-xl { font-size: 1.25rem; line-height: 1.75rem; }
 .text-2xl { font-size: 1.5rem; line-height: 2rem; }
 .font-normal { font-weight: 400; }
 .font-medium { font-weight: 500; }
@@ -153,6 +159,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 .leading-relaxed { line-height: 1.6; }
 .text-center { text-align: center; }
 .text-left { text-align: left; }
+.text-right { text-align: right; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .underline { text-decoration: underline; }
 .justify-end { justify-content: flex-end; }
@@ -214,6 +221,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 }
 @media (min-width: 768px) {
   .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .md\:col-span-2 { grid-column: span 2 / span 2; }
 }
 @media (min-width: 1024px) {
   .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1323,18 +1331,19 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 
       <!-- Collapsible Scoring Rule Explanation -->
       <div id="ch-rules-box" class="hidden p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-xs leading-relaxed">
-        <p class="font-bold">十局破局挑战 · 抗运气评分规则（每局满分 10 分，10 局满分 100 分）</p>
-        <p class="text-[var(--muted-foreground)]">• <strong>真实概率模拟</strong>：每局自然开局后固定真实布雷，需通过连续逻辑推导与概率决断，将<strong>初始外第一层（琥珀框标「目」）</strong>中的全部非雷格翻开。即使选理论最优格仍会按真实概率踩雷。</p>
-        <p class="text-[var(--muted-foreground)]">• <strong>决策质量分（满分 8.0 分/局）</strong>：每步记录<strong>安全率保留比</strong> <code>r = (1 - p_选) ÷ (1 - p_最优)</code>，整局决策效率 <code>E = ∏ r</code>（即你的策略生还率 ÷ 理论最优生还率），得分 <code>8.0 × E</code>。<strong>哪怕最优决策却不幸踩雷，仍可拿满 8.0 决策分！</strong>漏判 0% 安全格或点高危格则会按真实风险比扣分。</p>
-        <p class="text-[var(--muted-foreground)]">• <strong>破局进度分（满分 2.0 分/局）</strong>：按实际解开的初始外第一层非雷格占比给分（<code>2.0 × 进度</code>），完全破局拿满 <code>+2.0</code> 分。</p>
-        <p class="text-[var(--muted-foreground)]">• <strong>总分段位</strong>：<code>S 宗师 ≥90</code> · <code>A 专家 ≥80</code> · <code>B 熟练 ≥68</code> · <code>C 进阶 ≥55</code> · <code>D 入门 &lt;55</code></p>
+        <p class="font-bold">十局破局挑战 · 综合实力评分规则（单局理论上限 18 分 · 十局上限 180 分 · 100 分满标破限制）</p>
+        <p class="text-[var(--muted-foreground)]">• <strong>为什么不累乘且设 180 分上限？</strong> 传统累乘容易变成“早踩雷不扣分、走得越多越易出错”。新版综合<strong>步均质量 + 破局进度 + 高质量推进步数</strong>三项能力，既抗运气，也实打实奖励“能走更多步且走得准”的硬实力；常规以 <code>100 分</code> 为满分标尺，突破 <code>100 分</code> 后将展示<strong>专属鼓励图标与真实超限分数（最高 180）</strong>！</p>
+        <p class="text-[var(--muted-foreground)]">• <strong>① 步均决策质量分（满分 6.0 分/局）</strong>：每步计算安全率保留比 <code>r = (1 - p_选) ÷ (1 - p_最优)</code>（若漏判 <code>0%</code> 安全格额外乘 <code>0.75</code> 纪律系数），取本局所有步数的<strong>算术均值</strong> <code>6.0 × Q_均</code>，彻底消除长局累乘惩罚。</p>
+        <p class="text-[var(--muted-foreground)]">• <strong>② 破局进度分（满分 5.0 分/局）</strong>：按实际解开的初始外第一层非雷格占比给分（<code>5.0 × 进度</code>），完整破局拿满 <code>+5.0</code> 分；若局末因小概率踩雷结束，你通过巧开后方格子已将未开的初始外一层目标格推成 <code>0%</code> 确定安全格的，同样按 <code>0.5 格</code>折算破局贡献。</p>
+        <p class="text-[var(--muted-foreground)]">• <strong>③ 高质量推进步数分（满分 7.0 分/局，兼顾初始权重与结束时权重）</strong>：能走更多步且善用信息改写概率分布也是硬实力！每步综合<strong>开局初始概率权重（50%）+ 落子时概率权重（50%）+ 巧开降险奖励（最高 +0.8）</strong>：若你通过巧开后方/外二层格子，把开局高危格（如 <code>45%</code>）压低成 <code>0%~10%</code> 再开，将获得额外「拆弹降险」加权，达难度参考步权（初级 <code>5.5</code> / 中级 <code>7.5</code> / 高级 <code>9.5</code>）即拿满 <code>+7.0</code> 分。</p>
+        <p class="text-[var(--muted-foreground)]">• <strong>常规段位与破限徽章</strong>：<code>D &lt;55</code> · <code>C ≥55</code> · <code>B ≥68</code> · <code>A ≥80</code> · <code>S ≥90</code> ｜ <strong>突破 100 满标</strong>：<code>🌟 超凡突破 (100+)</code> · <code>🔥 烈焰精通 (115+)</code> · <code>⚡ 雷霆大师 (130+)</code> · <code>👑 概率宗师 (145+)</code> · <code>💎🏆 传说破限 (162+)</code></p>
       </div>
 
       <!-- 10-Round Progress Bar & Live Score -->
       <div class="pt-2 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2">
         <div id="ch-round-pills" class="flex flex-wrap items-center gap-1" aria-label="十局进度"></div>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums ml-auto">
-          <span>累计得分 <strong id="ch-total-score" class="text-sm text-[var(--primary)]">0.0</strong>/100</span>
+          <span>累计得分 <strong id="ch-total-score" class="text-sm text-[var(--primary)]">0.0</strong>/100<span id="ch-overclock-live" class="hidden ml-1 font-sans text-xs font-bold"></span></span>
           <span>胜局 <strong id="ch-win-count" class="text-[var(--success)]">0</strong>/10</span>
           <span class="text-[var(--muted-foreground)]">历史最佳 <strong id="ch-best-score">—</strong></span>
         </div>
@@ -1357,7 +1366,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           <button id="btn-ch-review-prob" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold cursor-pointer hover:border-[var(--primary)]">
             👁 复盘落子前概率
           </button>
-          <button id="btn-ch-next-round" type="button" class="hidden px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer hover:opacity-90">
+          <button id="btn-ch-next-round" type="button" class="hidden px-3 py-1.5 rounded-lg btn-vivid-primary font-semibold cursor-pointer hover:opacity-90">
             下一局 →
           </button>
         </div>
@@ -1368,24 +1377,27 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     <section id="challenge-report-card" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
         <div class="flex items-center gap-3">
-          <div id="rep-grade" class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl font-black border">S</div>
+          <div id="rep-grade" class="w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black border shrink-0">S</div>
           <div>
             <h2 id="rep-title" class="text-base font-bold">十局破局挑战完成！</h2>
             <p id="rep-subtitle" class="text-[var(--muted-foreground)]"></p>
           </div>
         </div>
-        <button id="btn-rep-restart" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer hover:opacity-90">
+        <button id="btn-rep-restart" type="button" class="px-3.5 py-2 rounded-lg btn-vivid-primary font-semibold cursor-pointer hover:opacity-90">
           再战十局
         </button>
       </div>
 
+      <!-- Limit-Break (>100) Celebration Banner -->
+      <div id="rep-overclock-banner" class="hidden rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"></div>
+
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono tabular-nums">
         <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-          <div class="text-[var(--muted-foreground)]">最终总分</div>
+          <div class="text-[var(--muted-foreground)]">展示总分（100标尺）</div>
           <div id="rep-total-score" class="text-lg font-bold text-[var(--primary)] mt-0.5">0.0 / 100</div>
         </div>
         <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-          <div class="text-[var(--muted-foreground)]">平均决策效率 (去运气)</div>
+          <div class="text-[var(--muted-foreground)]">步均决策质量</div>
           <div id="rep-avg-eff" class="text-lg font-bold text-[var(--success)] mt-0.5">0.0%</div>
         </div>
         <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
@@ -1393,8 +1405,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           <div id="rep-win-exp" class="text-lg font-bold mt-0.5">0 / 10</div>
         </div>
         <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-          <div class="text-[var(--muted-foreground)]">漏判 0% / 零失误局</div>
-          <div id="rep-mistakes" class="text-lg font-bold mt-0.5">0次 / 0局</div>
+          <div class="text-[var(--muted-foreground)]">总推进步 / 漏判0%</div>
+          <div id="rep-mistakes" class="text-lg font-bold mt-0.5">0步 / 0次</div>
         </div>
       </div>
 
@@ -1405,10 +1417,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
               <th class="py-1.5 pr-2">局次</th>
               <th class="py-1.5 px-2">结果</th>
               <th class="py-1.5 px-2">步数</th>
-              <th class="py-1.5 px-2">决策效率</th>
-              <th class="py-1.5 px-2">决策分</th>
-              <th class="py-1.5 px-2">进度分</th>
-              <th class="py-1.5 px-2">总分</th>
+              <th class="py-1.5 px-2">步均质量</th>
+              <th class="py-1.5 px-2">质量(/6)</th>
+              <th class="py-1.5 px-2">进度(/5)</th>
+              <th class="py-1.5 px-2">推进(/7)</th>
+              <th class="py-1.5 px-2">总分(/18)</th>
               <th class="py-1.5 pl-2">复盘简评</th>
             </tr>
           </thead>
@@ -1569,22 +1582,171 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     <!-- QUICK PROBABILITY JUDGMENT GUIDES (Guide Tab)                       -->
     <!-- =================================================================== -->
     <section id="guide-section" class="hidden space-y-3">
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-bold">快速判断概率大小指南（6 份实战速查）</h2>
-          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">掌握以下 6 个高胜率心算与策略模型，即可在 3~5 秒内判断残局最优安全格，并在「十局挑战」中稳拿高决策效率。</p>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">概率计算方法论与实战速判指南（授人以渔）</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">不仅给结论（速查模型），更系统拆解<strong>「3~5 秒实战快速估算法」</strong>与<strong>「稍严格手算精确推导法」</strong>，让你面对任意陌生残局都能独立算出真实雷率。</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-goto-train="opening" class="goto-train-btn px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-semibold cursor-pointer hover:border-[var(--primary)]">
+              🎯 单步训练 →
+            </button>
+            <button id="btn-guide-to-challenge" type="button" class="px-3 py-1.5 rounded-lg btn-vivid-primary text-xs font-semibold cursor-pointer hover:opacity-90">
+              🔥 十局破局挑战 →
+            </button>
+          </div>
         </div>
-        <div class="flex flex-wrap gap-1.5">
-          <button type="button" data-goto-train="opening" class="goto-train-btn px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-semibold cursor-pointer hover:border-[var(--primary)]">
-            单步训练 →
-          </button>
-          <button id="btn-guide-to-challenge" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hover:opacity-90">
-            🔥 十局破局挑战 →
-          </button>
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--card-border)] text-xs">
+          <span class="text-[var(--muted-foreground)] font-medium">快速定位：</span>
+          <a href="#guide-method-fast" class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-semibold hover:border-[var(--primary)]" style="text-decoration:none;color:inherit">⚡ 一、3~5秒快速估算法</a>
+          <a href="#guide-method-rigorous" class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-semibold hover:border-[var(--primary)]" style="text-decoration:none;color:inherit">📐 二、稍严格精确手算法</a>
+          <a href="#guide-patterns-grid" class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-semibold hover:border-[var(--primary)]" style="text-decoration:none;color:inherit">📖 三、6大经典残局速查</a>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <!-- ================================================================= -->
+      <!-- MODULE A: FAST PROBABILITY ESTIMATION (3-5 SECONDS MENTAL MATH)   -->
+      <!-- ================================================================= -->
+      <article id="guide-method-fast" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs leading-relaxed">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+          <div>
+            <span class="px-2 py-0.5 rounded-full font-bold" style="background:rgba(37,99,235,0.14);color:#2563eb">方法篇 ① · 实战心算</span>
+            <h3 class="text-sm sm:text-base font-bold mt-1.5">⚡ 3~5 秒快速估算概率四步法（对局中直接可用）</h3>
+          </div>
+          <span class="text-[var(--muted-foreground)] font-mono">误差通常 &lt; 3%~5%</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-bold text-sm" style="color:#2563eb">第一步（1秒）：心算「背景基准雷率 p₀」定锚</div>
+            <p class="text-[var(--muted-foreground)]">公式：<code>p₀ ≈ 剩余未标雷数 ÷ 剩余未开格数</code>。先记住三个常用开局锚点：</p>
+            <p class="font-mono tabular-nums">• 初级 9×9：<strong>~12.3%</strong> ｜ 中级 16×16：<strong>~15.6%</strong> ｜ 高级 30×16：<strong>~20.6%</strong></p>
+            <p class="text-[var(--muted-foreground)]"><strong>实战作用</strong>：任何局部数字推出来的雷率，只要明显<strong>高于 p₀</strong>，就要优先对比外二层或角落未知格；只要明显<strong>低于 p₀</strong>，就优先留守边界。</p>
+          </div>
+
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-bold text-sm" style="color:#2563eb">第二步（1秒）：单数字「有效余雷 ÷ 有效空位」初筛</div>
+            <p class="text-[var(--muted-foreground)]">先在脑中把已确定的雷扣除，得到有效数字 <code>n' = 数字 - 已知雷</code>，再数剩余未开邻居数 <code>k</code>，瞬间得到一阶粗估 <code>p ≈ n' / k</code>：</p>
+            <p class="text-[var(--muted-foreground)]">• <code>1</code> 剩 5 格 ≈ <strong>20%</strong>（接近高级均值）；<code>1</code> 剩 6 格 ≈ <strong>16.7%</strong>（优于均值）；<code>2</code> 剩 3 格 ≈ <strong>66.7%</strong>（高压危险区）。</p>
+            <p class="text-[var(--muted-foreground)]">• 顺手做<strong>重叠区间相减</strong>：相邻两数相减，若差值等于独有格数，直接剥离出 <code>0%</code> 安全格与 <code>100%</code> 确定雷。</p>
+          </div>
+
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-bold text-sm" style="color:#2563eb">第三步（2秒）：用「省雷倍率 K」速估耦合共享格</div>
+            <p class="text-[var(--muted-foreground)]">这是扫雷概率最核心的直觉：当某个共享格放 1 雷可以同时满足两个数字（比不放它<strong>省下 1 颗雷</strong>）时，省下的那 1 颗雷会让外部剩余格多出约 <strong>K 倍</strong>组合方案：</p>
+            <div class="p-2 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono tabular-nums text-center font-bold" style="color:#1d4ed8">
+              省雷倍率 K ≈ (1 - p₀) ÷ p₀
+            </div>
+            <p class="text-[var(--muted-foreground)]">常用心算速记：<strong>初级 K ≈ 7 倍</strong> · <strong>中级 K ≈ 5.4 倍</strong> · <strong>高级 K ≈ 4 倍</strong>（中后期雷密升到 33% 时 K ≈ 2 倍；若雷密 &gt; 50% 则 K &lt; 1，规律反转！）。</p>
+          </div>
+
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-bold text-sm" style="color:#2563eb">第四步（1秒）：局部摆法数 × 省雷倍率 = 相对权重</div>
+            <p class="text-[var(--muted-foreground)]">列出两种局部摆法，<strong>少耗 1 雷的方案乘以 K</strong>，多耗 1 雷的方案乘以 <code>1</code>，直接按比例心算雷率！</p>
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <div class="mini-grid" style="grid-template-columns: repeat(5, 42px);">
+                <div class="mini-cell mini-safe"><span>L1</span><span>25%</span></div>
+                <div class="mini-cell mini-safe"><span>L2</span><span>25%</span></div>
+                <div class="mini-cell mini-risk"><span>M</span><span>50%</span></div>
+                <div class="mini-cell mini-safe"><span>R1</span><span>25%</span></div>
+                <div class="mini-cell mini-safe"><span>R2</span><span>25%</span></div>
+                <div class="mini-cell mini-rev"></div>
+                <div class="mini-cell mini-rev num-1">1</div>
+                <div class="mini-cell mini-rev"></div>
+                <div class="mini-cell mini-rev num-1">1</div>
+                <div class="mini-cell mini-rev"></div>
+              </div>
+              <div class="flex-1 min-w-[160px] text-[var(--muted-foreground)] space-y-1">
+                <p><strong>例（高级 K≈4）</strong>：两 <code>1</code> 夹共享格 <code>M</code>，左右各 2 独占格。</p>
+                <p>• <strong>方案①（M为雷，1雷）</strong>：<code>1种 × K(4) = 4</code></p>
+                <p>• <strong>方案②（M空，左右各1雷，2雷）</strong>：<code>(2×2)种 × 1 = 4</code></p>
+                <p>⇒ <code>P(M) ≈ 4/(4+4) = 50%</code>；<code>P(L1) ≈ 2/8 = 25%</code>（安全一倍！）。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- ================================================================= -->
+      <!-- MODULE B: RIGOROUS CALCULATION METHOD (COMPETITION-LEVEL MATH)    -->
+      <!-- ================================================================= -->
+      <article id="guide-method-rigorous" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs leading-relaxed">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+          <div>
+            <span class="px-2 py-0.5 rounded-full font-bold" style="background:rgba(124,58,237,0.14);color:#7c3aed">方法篇 ② · 严格推导</span>
+            <h3 class="text-sm sm:text-base font-bold mt-1.5">📐 稍严格的概率手算方法（竞赛级 4 步精确流程）</h3>
+          </div>
+          <span class="text-[var(--muted-foreground)] font-mono">与本程序 BigInt 求解器完全同源</span>
+        </div>
+
+        <p class="text-[var(--muted-foreground)]">
+          快速估算法把 <code>K ≈ (1-p₀)/p₀</code> 当成常数，在<strong>残局剩余格子少、总雷数约束极强</strong>时会有 5%~15% 的偏差。下面这套「稍严格手算法」只需 4 步，<strong>无需手算大阶乘组合数</strong>，就能在残局中手算出与电脑求解器几乎完全一致的精确概率：
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-bold text-sm" style="color:#7c3aed">① 拆连通块与列局部方程</div>
+            <p class="text-[var(--muted-foreground)]">剔除所有已确定的 <code>0%</code> 安全格和 <code>100%</code> 必雷（把它们从相邻数字中减掉），把共享数字方程的未开格归为同一个<strong>耦合块 B</strong>，记录块外所有未知格总数 <code>U</code>，以及全局尚未确定的总余雷数 <code>R</code>。</p>
+            <p class="text-[var(--muted-foreground)]">若多个耦合块彼此不共享数字，可分别独立枚举，再按总雷数卷积（手算时主要关注当前最关键的一个块）。</p>
+          </div>
+
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-bold text-sm" style="color:#7c3aed">② 按「局部耗雷数 m」统计方案数 W(m)</div>
+            <p class="text-[var(--muted-foreground)]">枚举耦合块 B 的全部合法布雷方式，按块内总雷数 <code>m</code> 分组统计：</p>
+            <p class="text-[var(--muted-foreground)]">• <code>W(m)</code>：块内恰好放 <code>m</code> 颗雷的合法方案总数；</p>
+            <p class="text-[var(--muted-foreground)]">• <code>Wᵢ(m)</code>：在放 <code>m</code> 颗雷的方案里，格子 <code>i</code> 是雷的方案数。</p>
+            <p class="text-[var(--muted-foreground)]">精确概率主公式为：<code>P(i) = [∑ Wᵢ(m)·C(U, R-m)] ÷ [∑ W(m)·C(U, R-m)]</code>。</p>
+          </div>
+
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5 md:col-span-2">
+            <div class="font-bold text-sm" style="color:#7c3aed">③ 核心免算阶乘绝技：相邻组合比值公式 λ（手算杀手锏）</div>
+            <p class="text-[var(--muted-foreground)]">分子分母同时除以最小耗雷项 <code>C(U, R - m_min)</code>，你完全不用算 <code>C(20, 4)</code> 这种大组合数！<strong>局部每多消耗 1 颗雷（从 m 增到 m+1），外部组合权重只需乘以一个极简分数 λ：</strong></p>
+            <div class="p-2.5 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono tabular-nums text-center font-bold" style="color:#6d28d9">
+              λ(m → m+1) = C(U, R - m - 1) ÷ C(U, R - m) = (R - m) ÷ (U - R + m + 1)
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono tabular-nums">
+              <div class="p-2 rounded-lg bg-[var(--card)] border border-[var(--border)] space-y-1">
+                <div class="font-bold font-sans" style="color:#2563eb">例 1：常规中局精确修正</div>
+                <div class="text-[var(--muted-foreground)] font-sans">设 <code>U=20, R=5</code>，块内 <code>m=1</code> 有 1 种（共享格雷），<code>m=2</code> 有 4 种：</div>
+                <div>λ = (5-1) ÷ (20-5+1+1) = <strong>4/17 ≈ 0.2353</strong></div>
+                <div>总权 = 1 + 4×0.2353 = <strong>1.9412</strong></div>
+                <div>共享格精确 P = 1÷1.9412 = <strong>51.52%</strong></div>
+                <div class="text-[var(--muted-foreground)] font-sans">（对比粗估 p₀=25% 得 42.9%，修正了 8.6% 偏差！）</div>
+              </div>
+              <div class="p-2 rounded-lg bg-[var(--card)] border border-[var(--border)] space-y-1">
+                <div class="font-bold font-sans" style="color:#16a34a">例 2：极少余雷角落残局</div>
+                <div class="text-[var(--muted-foreground)] font-sans">设 <code>U=6, R=2</code>，块内 <code>m=1</code> 有 1 种，<code>m=2</code> 有 2 种：</div>
+                <div>λ = (2-1) ÷ (6-2+1+1) = <strong>1/6 ≈ 0.1667</strong></div>
+                <div>总权 = 1 + 2×(1/6) = <strong>4/3</strong></div>
+                <div>少雷格精确 P = 1÷(4/3) = <strong>75.00%</strong></div>
+                <div class="text-[var(--muted-foreground)] font-sans">（若剩 R=1 雷则 m=2 直接归零，P=100%！）</div>
+              </div>
+              <div class="p-2 rounded-lg bg-[var(--card)] border border-[var(--border)] space-y-1">
+                <div class="font-bold font-sans" style="color:#dc2626">例 3：高密度残局「权重反转」</div>
+                <div class="text-[var(--muted-foreground)] font-sans">设 <code>U=4, R=4</code>（外区极密），块内 <code>m=1</code> 有 1 种，<code>m=2</code> 有 1 种：</div>
+                <div>λ = (4-1) ÷ (4-4+1+1) = <strong>3/2 = 1.5 &gt; 1</strong></div>
+                <div>总权 = 1 + 1×1.5 = <strong>2.5</strong></div>
+                <div>少雷格反降为 P = 1÷2.5 = <strong>40.00%</strong></div>
+                <div class="text-[var(--muted-foreground)] font-sans">（多雷方案权重 60% 反超少雷方案！）</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5 md:col-span-2">
+            <div class="font-bold text-sm" style="color:#7c3aed">④ 块外（外二层/未知区）精确雷率与「信息增益」决断</div>
+            <p class="text-[var(--muted-foreground)]">• <strong>块外任意格的精确雷率</strong>：既然已算出各耗雷数的归一化权重 <code>α(m) = W(m)·λ_cum(m) ÷ Z_rel</code>，块外每格的精确雷率就是各种方案下外部密度的加权平均：<code>P_外 = ∑ α(m) · [(R - m) ÷ U]</code>。若 <code>P_外</code> 低于块内最安全格，果断跳到外二层或角落！</p>
+            <p class="text-[var(--muted-foreground)]">• <strong>同雷率进阶决断（胜率最大化 ≠ 单步最低雷率）</strong>：当两个候选格雷率相同或仅差 <code>1%~2%</code> 时，优先翻开<strong>能提供新数字约束、直接打破后续二选一耦合的格子</strong>（通常在边界附近或能连通未知区的桥接位），而不是翻开后孤立无援、仍要继续硬猜的死角格。</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- ================================================================= -->
+      <!-- MODULE C: 6 CLASSIC PATTERN QUICK LOOKUP CARDS                    -->
+      <!-- ================================================================= -->
+      <div id="guide-patterns-grid" class="pt-1">
+        <h3 class="text-sm font-bold mb-2">📖 三、6 大经典残局模型实战速查</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <!-- Guide 1 -->
         <article id="guide-opening" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
@@ -1706,6 +1868,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
             </div>
           </div>
         </article>
+        </div>
       </div>
 
       <!-- Guide 5 -->
@@ -4588,6 +4751,47 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       startChallengeRound(0);
     }
 
+    const CHALLENGE_STEP_REF = { beginner: 5.5, intermediate: 7.5, expert: 9.5 };
+
+    function getChallengeOverclockInfo(rawScore) {
+      if (rawScore > 162) {
+        return {
+          over: true, icon: '💎🏆', grade: 'MAX', title: '传说破限',
+          color: '#7c3aed', bg: 'rgba(124, 58, 237, 0.14)',
+          msg: '触及 180 理论极限的神级发挥！步均精度、破局率与深度推进全部拉满！',
+        };
+      }
+      if (rawScore > 145) {
+        return {
+          over: true, icon: '👑', grade: 'SSS', title: '概率宗师',
+          color: '#d97706', bg: 'rgba(217, 119, 6, 0.14)',
+          msg: '大师级概率直觉，十局连破几乎零破绽！',
+        };
+      }
+      if (rawScore > 130) {
+        return {
+          over: true, icon: '⚡', grade: 'SS+', title: '雷霆大师',
+          color: '#2563eb', bg: 'rgba(37, 99, 235, 0.14)',
+          msg: '极高决策精度与深度续航，残局掌控力惊人！',
+        };
+      }
+      if (rawScore > 115) {
+        return {
+          over: true, icon: '🔥', grade: 'SS', title: '烈焰精通',
+          color: '#ea580c', bg: 'rgba(234, 88, 12, 0.14)',
+          msg: '多步高质量推进与破局兼备，稳健又犀利！',
+        };
+      }
+      if (rawScore > 100) {
+        return {
+          over: true, icon: '🌟', grade: 'S+', title: '超凡突破',
+          color: '#16a34a', bg: 'rgba(22, 163, 74, 0.14)',
+          msg: '突破 100 满分线！综合实力已超越常规水准！',
+        };
+      }
+      return { over: false, icon: '', grade: '', title: '', color: '', bg: '', msg: '' };
+    }
+
     function startChallengeRound(roundIdx) {
       const diff = DIFF_PRESETS[state.chDiff];
       state.chRound = roundIdx;
@@ -4619,6 +4823,18 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       state.chL1SafeTotal = generated.l1SafeTotal;
 
       recomputeProbabilities();
+
+      // Snapshot initial probability distribution for dual initial/end-state weighting
+      state.chInitialProbMap = new Map();
+      if (state.solverResult && state.solverResult.cells) {
+        for (const [k, info] of state.solverResult.cells.entries()) {
+          state.chInitialProbMap.set(k, info.value / 100);
+        }
+      }
+      state.chInitialOutsideP = state.solverResult && state.solverResult.outsideProb
+        ? state.solverResult.outsideProb.value / 100
+        : 0.2;
+
       elSubtitle.textContent = `十局挑战 · ${diff.name} ${diff.rows}×${diff.cols} (${diff.mines}雷) · 第 ${roundIdx + 1} / 10 局`;
       buildBoardDOM();
       renderAll();
@@ -4634,7 +4850,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       }
       const avgR = sumR / state.chTargetL1.size;
       const avgC = sumC / state.chTargetL1.size;
-      const { w, h } = getCellDimensions();
+      const w = state.cellSize, h = state.cellSize;
       const targetX = avgC * (w + 3) + w / 2 - elBoardViewport.clientWidth / 2;
       const targetY = avgR * (h + 3) + h / 2 - elBoardViewport.clientHeight / 2;
       elBoardViewport.scrollTo({ left: Math.max(0, targetX), top: Math.max(0, targetY), behavior: 'smooth' });
@@ -4660,6 +4876,17 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       } else if (bestP < 1.0) {
         stepEff = Math.min(1.0, Math.max(0.0, (1 - chosen.p) / (1 - bestP)));
       }
+      const stepQuality = missedSafe ? stepEff * 0.75 : stepEff;
+
+      // Dual initial + current/end-state probability weighting + clever risk-reduction defuse bonus
+      const initP = state.chInitialProbMap && state.chInitialProbMap.has(idx)
+        ? state.chInitialProbMap.get(idx)
+        : (state.chInitialOutsideP ?? 0.2);
+      const wInit = 1.0 + Math.min(1.0, initP * 2.5);
+      const wNow = bestP > 0 ? (1.0 + Math.min(1.0, bestP * 2.5)) : 0.75;
+      const riskReduced = Math.max(0, initP - chosen.p);
+      const defuseBonus = Math.min(0.8, riskReduced * 1.8);
+      const stepWeight = 0.5 * wInit + 0.5 * wNow + defuseBonus;
 
       state.chEffProd *= stepEff;
       if (bestP > 0) {
@@ -4670,6 +4897,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 
       state.chSteps.push({
         idx,
+        initP,
         chosenP: chosen.p,
         chosenLabel: chosen.label,
         chosenCertainty: chosen.certainty,
@@ -4677,6 +4905,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         bestLabel,
         bestIdx,
         stepEff,
+        stepQuality,
+        stepWeight,
+        riskReduced,
         missedSafe,
         isChord,
       });
@@ -4694,18 +4925,55 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       state.chPhase = 'round_end';
       state.status = won ? 'won' : 'lost';
       const solvedSafe = countSolvedTargetL1Safe();
-      const progressRatio = state.chL1SafeTotal > 0 ? solvedSafe / state.chL1SafeTotal : (won ? 1 : 0);
 
-      const decisionScore = Number((8.0 * state.chEffProd).toFixed(1));
-      const progressScore = Number((2.0 * (won ? 1.0 : progressRatio)).toFixed(1));
-      const roundTotal = Number(Math.min(10.0, decisionScore + progressScore).toFixed(1));
+      // End-state check: unopened initial Layer-1 safe targets already collapsed to 0% by player's rear-cell moves
+      let deducedSafeUnopened = 0;
+      if (!won && state.chLastPreMoveSolver && state.chLastPreMoveSolver.cells) {
+        for (const idx of state.chTargetL1) {
+          if (!state.mines[idx] && !state.revealed[idx]) {
+            const endInfo = state.chLastPreMoveSolver.cells.get(idx);
+            if (endInfo && endInfo.certainty === 'safe') deducedSafeUnopened++;
+          }
+        }
+      }
+      const effectiveSolved = solvedSafe + 0.5 * deducedSafeUnopened;
+      const progressRatio = state.chL1SafeTotal > 0
+        ? Math.min(1.0, effectiveSolved / state.chL1SafeTotal)
+        : (won ? 1 : 0);
+
+      // Composite 18-pt per-round model (10 rounds max = 180.0):
+      // 1) Mean Step Quality (0..6.0) — no multiplicative decay on long rounds
+      const stepCount = state.chSteps.length;
+      const avgQuality = stepCount > 0
+        ? state.chSteps.reduce((s, st) => s + st.stepQuality, 0) / stepCount
+        : 0;
+      const decisionScore = Number((6.0 * avgQuality).toFixed(1));
+
+      // 2) Layer-1 Breakthrough Progress (0..5.0, including end-state deduced 0% credit)
+      const progressScore = Number((5.0 * (won ? 1.0 : progressRatio)).toFixed(1));
+
+      // 3) High-Quality Step Volume (0..7.0) — dual initial + current weighting + rear-cell risk reduction
+      const refS = CHALLENGE_STEP_REF[state.chDiff] || 7.5;
+      let weightedQualitySum = 0;
+      let totalRiskReduced = 0;
+      for (let i = 0; i < stepCount; i++) {
+        const st = state.chSteps[i];
+        const survived = won || i < stepCount - 1;
+        weightedQualitySum += st.stepWeight * st.stepQuality * (survived ? 1.0 : 0.4);
+        if (survived && st.riskReduced > 0) totalRiskReduced += st.riskReduced;
+      }
+      const volumeScore = Number(Math.min(7.0, 7.0 * (weightedQualitySum / refS)).toFixed(1));
+
+      const roundTotal = Number(Math.min(18.0, decisionScore + progressScore + volumeScore).toFixed(1));
 
       const lastStep = state.chSteps[state.chSteps.length - 1] || null;
       let remark = '';
       if (won) {
-        if (state.chEffProd >= 0.995) remark = '完美破局';
-        else if (state.chMissedSafe > 0) remark = `通关但漏判 0% (${state.chMissedSafe}次)`;
-        else remark = '成功破局';
+        if (avgQuality >= 0.995 && totalRiskReduced >= 0.4) remark = '巧开降险 · 完美破局';
+        else if (avgQuality >= 0.995 && volumeScore >= 5.5) remark = '高质量完美破局';
+        else if (avgQuality >= 0.995) remark = '完美破局';
+        else if (state.chMissedSafe > 0) remark = `破局但漏判 0% (${state.chMissedSafe}次)`;
+        else remark = '稳健破局';
       } else {
         if (lastStep && lastStep.chosenCertainty === 'mine') remark = '误踩 100% 必雷';
         else if (lastStep && lastStep.stepEff >= 0.995) remark = `最优格踩雷 (${lastStep.chosenLabel})`;
@@ -4716,13 +4984,16 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       const record = {
         round: state.chRound + 1,
         won,
-        steps: state.chSteps.length,
+        steps: stepCount,
         guessSteps: state.chGuessSteps,
         missedSafe: state.chMissedSafe,
-        eff: state.chEffProd,
+        eff: avgQuality,
         optSurv: state.chOptSurvProd,
         decisionScore,
         progressScore,
+        volumeScore,
+        totalRiskReduced: Number((totalRiskReduced * 100).toFixed(1)),
+        deducedSafeUnopened,
         score: roundTotal,
         progressRatio: won ? 1 : progressRatio,
         lastStep,
@@ -4730,7 +5001,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       };
       state.chHistory.push(record);
 
-      // If round 10 finished, update best score record immediately
+      // If round 10 finished, update best raw score record immediately
       if (state.chHistory.length >= 10) {
         const sumScore = Number(state.chHistory.reduce((acc, r) => acc + r.score, 0).toFixed(1));
         if (state.chBest[state.chDiff] === null || sumScore > state.chBest[state.chDiff]) {
@@ -4819,45 +5090,82 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     function showFinalChallengeReport() {
       state.chPhase = 'finished';
       const hist = state.chHistory;
-      const totalScore = Number(hist.reduce((s, r) => s + r.score, 0).toFixed(1));
-      const avgEff = (hist.reduce((s, r) => s + r.eff, 0) / hist.length) * 100;
+      const rawTotal = Number(hist.reduce((s, r) => s + r.score, 0).toFixed(1));
+      const displayTotal = Math.min(100, rawTotal);
+      const oc = getChallengeOverclockInfo(rawTotal);
+
+      const totalSteps = hist.reduce((s, r) => s + r.steps, 0);
+      const weightedAvgQ = totalSteps > 0
+        ? (hist.reduce((s, r) => s + r.eff * r.steps, 0) / totalSteps) * 100
+        : 0;
       const wins = hist.filter((r) => r.won).length;
       const expWins = hist.reduce((s, r) => s + r.optSurv, 0);
       const totalMissed = hist.reduce((s, r) => s + r.missedSafe, 0);
-      const zeroErrRounds = hist.filter((r) => r.eff >= 0.98).length;
 
-      let grade = 'D', gradeColor = 'var(--error)', gradeName = '入门';
-      if (totalScore >= 90) { grade = 'S'; gradeColor = 'var(--success)'; gradeName = '宗师'; }
-      else if (totalScore >= 80) { grade = 'A'; gradeColor = 'var(--primary)'; gradeName = '专家'; }
-      else if (totalScore >= 68) { grade = 'B'; gradeColor = 'var(--warning)'; gradeName = '熟练'; }
-      else if (totalScore >= 55) { grade = 'C'; gradeColor = 'var(--foreground)'; gradeName = '进阶'; }
+      let grade = 'D', gradeColor = '#dc2626', gradeName = '入门';
+      if (oc.over) {
+        grade = oc.grade;
+        gradeColor = oc.color;
+        gradeName = oc.title;
+      } else if (rawTotal >= 90) { grade = 'S'; gradeColor = '#16a34a'; gradeName = '宗师'; }
+      else if (rawTotal >= 80) { grade = 'A'; gradeColor = '#2563eb'; gradeName = '专家'; }
+      else if (rawTotal >= 68) { grade = 'B'; gradeColor = '#d97706'; gradeName = '熟练'; }
+      else if (rawTotal >= 55) { grade = 'C'; gradeColor = 'var(--foreground)'; gradeName = '进阶'; }
 
       const elGrade = document.getElementById('rep-grade');
-      elGrade.textContent = grade;
+      elGrade.textContent = oc.over ? oc.icon : grade;
       elGrade.style.color = gradeColor;
       elGrade.style.borderColor = gradeColor;
-      elGrade.style.backgroundColor = `color-mix(in srgb, ${gradeColor} 14%, var(--card))`;
+      elGrade.style.backgroundColor = oc.over ? oc.bg : 'var(--background)';
+
+      const elOcBanner = document.getElementById('rep-overclock-banner');
+      if (oc.over) {
+        elOcBanner.classList.remove('hidden');
+        elOcBanner.style.backgroundColor = oc.bg;
+        elOcBanner.style.borderColor = oc.color;
+        elOcBanner.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-xl">${oc.icon}</span>
+            <div>
+              <div class="font-bold text-sm" style="color:${oc.color}">突破 100 满标 · ${oc.title}（${oc.grade}）</div>
+              <div class="text-xs text-[var(--muted-foreground)]">${oc.msg}</div>
+            </div>
+          </div>
+          <div class="font-mono tabular-nums text-right">
+            <div class="text-xs text-[var(--muted-foreground)]">超限真实总分</div>
+            <div class="text-base font-black" style="color:${oc.color}">${rawTotal.toFixed(1)} / 180</div>
+          </div>
+        `;
+      } else {
+        elOcBanner.classList.add('hidden');
+        elOcBanner.innerHTML = '';
+      }
 
       const luckDelta = wins - expWins;
       const luckStr = luckDelta >= 0 ? `手气 +${luckDelta.toFixed(1)} 局` : `手气 ${luckDelta.toFixed(1)} 局`;
-      document.getElementById('rep-title').textContent = `${DIFF_PRESETS[state.chDiff].name}十局破局挑战 · ${grade} 级（${gradeName}）`;
-      document.getElementById('rep-subtitle').textContent = `总分 ${totalScore.toFixed(1)} / 100 · 纯策略决策效率 ${avgEff.toFixed(1)}% · ${luckStr}`;
+      document.getElementById('rep-title').textContent = `${DIFF_PRESETS[state.chDiff].name}十局破局挑战 · ${oc.over ? `${oc.icon} ${oc.title} (${oc.grade})` : `${grade} 级（${gradeName}）`}`;
+      document.getElementById('rep-subtitle').textContent = oc.over
+        ? `已突破 100 满标！真实总分 ${rawTotal.toFixed(1)} / 180 · 步均质量 ${weightedAvgQ.toFixed(1)}% · ${luckStr}`
+        : `总分 ${rawTotal.toFixed(1)} / 100 · 步均决策质量 ${weightedAvgQ.toFixed(1)}% · ${luckStr}`;
 
-      document.getElementById('rep-total-score').textContent = `${totalScore.toFixed(1)} / 100`;
-      document.getElementById('rep-avg-eff').textContent = `${avgEff.toFixed(1)}%`;
+      document.getElementById('rep-total-score').textContent = oc.over
+        ? `100 / 100 (${oc.icon} ${rawTotal.toFixed(1)})`
+        : `${displayTotal.toFixed(1)} / 100`;
+      document.getElementById('rep-avg-eff').textContent = `${weightedAvgQ.toFixed(1)}%`;
       document.getElementById('rep-win-exp').textContent = `${wins}胜 / 期望${expWins.toFixed(1)}`;
-      document.getElementById('rep-mistakes').textContent = `${totalMissed}次 / ${zeroErrRounds}局`;
+      document.getElementById('rep-mistakes').textContent = `${totalSteps}步 / ${totalMissed}次`;
 
       const tbody = document.getElementById('rep-table-body');
       tbody.innerHTML = hist.map((r) => `
         <tr class="border-b border-[var(--card-border)]">
           <td class="py-1.5 pr-2 font-bold">#${r.round}</td>
-          <td class="py-1.5 px-2 font-semibold" style="color:${r.won ? 'var(--success)' : 'var(--error)'}">${r.won ? '✓ 破局' : '💥 踩雷'}</td>
+          <td class="py-1.5 px-2 font-semibold" style="color:${r.won ? '#16a34a' : '#dc2626'}">${r.won ? '✓ 破局' : '💥 踩雷'}</td>
           <td class="py-1.5 px-2">${r.steps}步</td>
           <td class="py-1.5 px-2">${(r.eff * 100).toFixed(1)}%</td>
           <td class="py-1.5 px-2">${r.decisionScore.toFixed(1)}</td>
           <td class="py-1.5 px-2">${r.progressScore.toFixed(1)}</td>
-          <td class="py-1.5 px-2 font-bold">${r.score.toFixed(1)}</td>
+          <td class="py-1.5 px-2">${(r.volumeScore || 0).toFixed(1)}</td>
+          <td class="py-1.5 px-2 font-bold" style="color:#2563eb">${r.score.toFixed(1)}</td>
           <td class="py-1.5 pl-2 text-[var(--muted-foreground)] font-sans">${r.remark}</td>
         </tr>
       `).join('');
@@ -4927,7 +5235,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         if (info.layer === 1 && info.certainty === 'uncertain') { sumR += info.r; sumC += info.c; cnt++; }
       }
       if (cnt === 0) return;
-      const { w, h } = getCellDimensions();
+      const w = state.cellSize, h = state.cellSize;
       const targetX = (sumC / cnt) * (w + 3) + w / 2 - elBoardViewport.clientWidth / 2;
       const targetY = (sumR / cnt) * (h + 3) + h / 2 - elBoardViewport.clientHeight / 2;
       elBoardViewport.scrollTo({ left: Math.max(0, targetX), top: Math.max(0, targetY), behavior: 'smooth' });
@@ -5391,12 +5699,32 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       }
       elChRoundPills.innerHTML = pillsHtml;
 
-      const sumScore = state.chHistory.reduce((s, r) => s + r.score, 0);
+      const rawSum = Number(state.chHistory.reduce((s, r) => s + r.score, 0).toFixed(1));
+      const ocLive = getChallengeOverclockInfo(rawSum);
       const winCnt = state.chHistory.filter((r) => r.won).length;
-      elChTotalScore.textContent = sumScore.toFixed(1);
+      const elOcLive = document.getElementById('ch-overclock-live');
+      if (ocLive.over) {
+        elChTotalScore.textContent = '100';
+        if (elOcLive) {
+          elOcLive.classList.remove('hidden');
+          elOcLive.style.color = ocLive.color;
+          elOcLive.textContent = `${ocLive.icon} ${ocLive.title} ${rawSum.toFixed(1)}/180`;
+        }
+      } else {
+        elChTotalScore.textContent = rawSum.toFixed(1);
+        if (elOcLive) {
+          elOcLive.classList.add('hidden');
+          elOcLive.textContent = '';
+        }
+      }
       elChWinCount.textContent = winCnt;
       const best = state.chBest[state.chDiff];
-      elChBestScore.textContent = best !== null ? `${best.toFixed(1)}` : '—';
+      if (best !== null) {
+        const ocBest = getChallengeOverclockInfo(best);
+        elChBestScore.textContent = ocBest.over ? `100 (${ocBest.icon}${best.toFixed(1)})` : `${best.toFixed(1)}`;
+      } else {
+        elChBestScore.textContent = '—';
+      }
 
       if (state.chPhase === 'playing') {
         elChallengeStatusCard.style.backgroundColor = 'var(--card)';
@@ -5411,25 +5739,27 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 
         elChCardTitle.textContent = '完整解开初始外第一层（琥珀框标「目」）的全部非雷格';
         elChCardMetrics.textContent = `初始外一层目标格：已开 ${targetOpened} / 共 ${state.chTargetL1.size} 格（含未知雷）· 本局已走 ${state.chSteps.length} 步`;
-        elChCardDetail.textContent = '真实概率模拟中：允许借道外二层或更远格探路，支持插旗与和弦开格；后台实时评估每步安全率保留比。';
+        elChCardDetail.textContent = '真实概率模拟中：鼓励高质量连续推进与完整破局；后台按「步均质量(/6) + 破局进度(/5) + 推进步数质量(/7)」综合计分。';
         elBtnChReviewProb.classList.add('hidden');
         elBtnChNextRound.classList.add('hidden');
       } else if (state.chPhase === 'round_end') {
         const rec = state.chHistory[state.chHistory.length - 1];
+        const volScore = rec.volumeScore || 0;
         const accent = rec.won ? 'var(--success)' : (rec.eff >= 0.98 ? 'var(--warning)' : 'var(--error)');
         elChallengeStatusCard.style.backgroundColor = `color-mix(in srgb, ${accent} 10%, var(--card))`;
         elChallengeStatusCard.style.borderColor = `color-mix(in srgb, ${accent} 50%, var(--border))`;
-        elChCardBadge.textContent = rec.won ? `🎉 第 ${rec.round} 局破局成功 · +${rec.score.toFixed(1)} 分` : `💥 第 ${rec.round} 局踩雷 · +${rec.score.toFixed(1)} 分`;
+        elChCardBadge.textContent = rec.won ? `🎉 第 ${rec.round} 局破局成功 · +${rec.score.toFixed(1)}/18 分` : `💥 第 ${rec.round} 局踩雷 · +${rec.score.toFixed(1)}/18 分`;
         elChCardBadge.style.backgroundColor = `color-mix(in srgb, ${accent} 22%, var(--card))`;
         elChCardBadge.style.color = accent;
 
         elChCardTitle.textContent = rec.won
-          ? `初始外第一层全部解开！决策效率 ${(rec.eff * 100).toFixed(1)}%（决策 ${rec.decisionScore.toFixed(1)} + 破局 ${rec.progressScore.toFixed(1)}）`
+          ? `初始外第一层全部解开！步均质量 ${(rec.eff * 100).toFixed(1)}%（质量 ${rec.decisionScore.toFixed(1)} + 进度 ${rec.progressScore.toFixed(1)} + 推进 ${volScore.toFixed(1)}）`
           : (rec.lastStep && rec.lastStep.stepEff >= 0.995
-            ? `你选了理论最优格（${rec.lastStep.chosenLabel}）却遭遇真实小概率踩雷！决策分仍获满分 ${rec.decisionScore.toFixed(1)}`
-            : `在雷率 ${rec.lastStep ? rec.lastStep.chosenLabel : '—'} 处踩雷（当时最优 ${rec.lastStep ? rec.lastStep.bestLabel : '—'}）· 本局决策分 ${rec.decisionScore.toFixed(1)}`);
+            ? `你选了理论最优格（${rec.lastStep.chosenLabel}）却遭遇真实小概率踩雷！步均质量 ${(rec.eff * 100).toFixed(1)}%，获 ${rec.score.toFixed(1)} 分`
+            : `在雷率 ${rec.lastStep ? rec.lastStep.chosenLabel : '—'} 处踩雷（当时最优 ${rec.lastStep ? rec.lastStep.bestLabel : '—'}）· 本局获 ${rec.score.toFixed(1)} 分`);
 
-        elChCardMetrics.textContent = `步数 ${rec.steps}（猜雷 ${rec.guessSteps} 步 · 漏判 0% 安全格 ${rec.missedSafe} 次）· 决策分 ${rec.decisionScore.toFixed(1)}/8.0 · 进度分 ${rec.progressScore.toFixed(1)}/2.0`;
+        const defuseTag = rec.totalRiskReduced > 0 ? ` · 巧开降险 -${rec.totalRiskReduced.toFixed(1)}%` : '';
+        elChCardMetrics.textContent = `步数 ${rec.steps}（猜雷 ${rec.guessSteps} 步 · 漏判 0% ${rec.missedSafe} 次${defuseTag}）· 质量 ${rec.decisionScore.toFixed(1)}/6 · 进度 ${rec.progressScore.toFixed(1)}/5 · 推进 ${volScore.toFixed(1)}/7`;
         elChCardDetail.textContent = state.chReviewProbMode
           ? '当前正在复盘最后一步落子前的外两层精确概率（蓝框「你」为落子格，绿框「★」为当时理论最优格）。'
           : '点击「👁 复盘落子前概率」可查看最后一步前的精确概率盘面，或直接进入下一局。';
@@ -6111,15 +6441,18 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 /* Spacing */
 .mx-auto { margin-left: auto; margin-right: auto; }
 .ml-auto { margin-left: auto; }
+.ml-1 { margin-left: 0.25rem; }
 .mr-1 { margin-right: 0.25rem; }
+.mb-2 { margin-bottom: 0.5rem; }
 .mt-0\\.5 { margin-top: 0.125rem; }
 .mt-1\\.5 { margin-top: 0.375rem; }
 .mt-2\\.5 { margin-top: 0.625rem; }
 .p-0\\.5 { padding: 0.125rem; }
 .p-1 { padding: 0.25rem; }
+.p-2 { padding: 0.5rem; }
 .p-2\\.5 { padding: 0.625rem; }
 .p-3 { padding: 0.75rem; }
-.p-3\\.5 { padding: 0.875rem; }
+.p-3\\.5 { padding-left: 0.875rem; padding-right: 0.875rem; padding-top: 0.875rem; padding-bottom: 0.875rem; }
 .p-4 { padding: 1rem; }
 .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
 .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
@@ -6132,9 +6465,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
 .py-2\\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
 .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.pt-1 { padding-top: 0.25rem; }
 .pt-1\\.5 { padding-top: 0.375rem; }
 .pt-2 { padding-top: 0.5rem; }
 .pt-2\\.5 { padding-top: 0.625rem; }
+.pb-2 { padding-bottom: 0.5rem; }
 .pb-2\\.5 { padding-bottom: 0.625rem; }
 .pl-2 { padding-left: 0.5rem; }
 .pr-2 { padding-right: 0.5rem; }
@@ -6160,6 +6495,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
 .text-base { font-size: 1rem; line-height: 1.5rem; }
 .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+.text-xl { font-size: 1.25rem; line-height: 1.75rem; }
 .text-2xl { font-size: 1.5rem; line-height: 2rem; }
 .font-normal { font-weight: 400; }
 .font-medium { font-weight: 500; }
@@ -6173,6 +6509,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 .leading-relaxed { line-height: 1.6; }
 .text-center { text-align: center; }
 .text-left { text-align: left; }
+.text-right { text-align: right; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .underline { text-decoration: underline; }
 .justify-end { justify-content: flex-end; }
@@ -6234,6 +6571,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 }
 @media (min-width: 768px) {
   .md\\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .md\\:col-span-2 { grid-column: span 2 / span 2; }
 }
 @media (min-width: 1024px) {
   .lg\\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
