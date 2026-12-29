@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { solveMinesweeperProbabilities, formatExactPercent, trySafeSwapOnSymmetricComponent } from './solver.js';
+import {
+  solveMinesweeperProbabilities,
+  formatExactPercent,
+  trySafeSwapOnSymmetricComponent,
+  solveExactSmallEndgame,
+  computeAIRecommendation,
+} from './solver.js';
 
 /**
  * Brute-force ground-truth solver for small boards (enumerates all valid mine subsets).
@@ -479,4 +485,129 @@ function makeBoardFromMines(rows, cols, mineIndices, revealedIndices) {
 
   console.log('✓ Test 7 (symmetric connected component safe-swap & negative guards) passed!');
 }
+
+// ---------------------------------------------------------------------------
+// Test 8: AI #1 Entropy + Progress Recommendation & Exact Endgame Win-Rate Tree
+// ---------------------------------------------------------------------------
+{
+  // 8a: Classic 2-cell 50/50 -> exact win rate = 50.00%
+  {
+    const b = makeBoardFromMines(2, 3, [0], [1, 2, 4, 5]);
+    const res = solveMinesweeperProbabilities(b);
+    const tree = solveExactSmallEndgame(b, res);
+    assert.ok(tree && tree.exact);
+    assert.ok(Math.abs(tree.winRate - 0.5) < 1e-9, `Expected 0.50, got ${tree.winRate}`);
+    const ai = computeAIRecommendation(b, res);
+    assert.ok(ai && ai.winRate.exact);
+    assert.equal(ai.winRate.label, '50.00%');
+  }
+
+  // 8b: Two isolated 50/50 pockets (like Test 7f) -> exact win rate = 25.00%
+  {
+    const rows = 5, cols = 5;
+    const idx = (r, c) => r * cols + c;
+    // Pocket A: (0,0) mine, (1,0) safe; Pocket B: (3,0) mine, (4,0) safe; wall at row 2: (2,0),(2,1),(2,2)
+    const mineList = [idx(0, 0), idx(2, 0), idx(2, 1), idx(2, 2), idx(3, 0)];
+    const mineSet = new Set(mineList);
+    const revList = [];
+    for (let i = 0; i < rows * cols; i++) {
+      if (!mineSet.has(i) && i !== idx(1, 0) && i !== idx(4, 0)) revList.push(i);
+    }
+    const b = makeBoardFromMines(rows, cols, mineList, revList);
+    const res = solveMinesweeperProbabilities(b);
+    const tree = solveExactSmallEndgame(b, res);
+    assert.ok(tree && tree.exact);
+    assert.ok(Math.abs(tree.winRate - 0.25) < 1e-9, `Expected 0.25 for double 50/50, got ${tree.winRate}`);
+    const ai = computeAIRecommendation(b, res);
+    assert.equal(ai.winRate.label, '25.00%');
+  }
+
+  // 8c: 3-cell 1-mine line where middle cell breaks symmetry vs end cells?
+  // Better: 1x4 classic [? ? ? ?] with 1 mine:
+  // Actually let's build a 2x4 board where 3 cells in row 0 have 1 mine:
+  // Row 0: (0,0) (0,1) (0,2) unknown (1 mine total among them), (0,3) revealed
+  // Row 1: (1,0)=1, (1,1)=1, (1,2)=1, (1,3)=0 -> wait (1,1) touches all 3 -> total 1 mine in {(0,0),(0,1),(0,2)}!
+  // Let's test (1,0) NOT revealed? No: reveal ONLY (1,1)=1, (1,3)=0, (0,3)=0, (1,2)=1 ->
+  // Wait: if (0,0), (0,1), (0,2) have 1 mine, and (1,0) is revealed as 1? No that forces (0,2)=0.
+  // Construct the famous 2x3 "3-choice 1-mine" board:
+  // Row 0: (0,0), (0,1), (0,2) hidden (1 mine total).
+  // Row 1: (1,1) revealed as '1' (touches all 3!), (1,0) and (1,2) also hidden? No, make 3x3:
+  // Row 0: (0,0)=?, (0,1)=?, (0,2)=?  (1 mine total among these 3!)
+  // Row 1: (1,0)=?, (1,1)=1, (1,2)=? -> no, simpler:
+  // 1x3 board with 1 mine, nothing revealed? hasRevealed=false.
+  // 2x3 board: Row 0: (0,0)=?, (0,1)=?, (0,2)=? (1 mine in row 0); Row 1: (1,0) revealed, (1,1) revealed, (1,2) revealed?
+  // Wait: if (1,1)=1, (1,0)=1, (1,2)=0 -> (0,2)=0 safe.
+  // Instead: 3x3 board, 1 mine in {(0,0),(0,1),(0,2)}:
+  // Reveal (1,1)=1, (2,0)=0, (2,1)=0, (2,2)=0, (1,0)=?, (1,2)=? -> (1,0) touches (0,0),(0,1); (1,2) touches (0,1),(0,2).
+  // Look at a 3-config symmetric 2x3 where middle (0,1) gives 0/1 info:
+  // Suppose Row 0: (0,0)=?, (0,1)=?, (0,2)=? (1 mine total), and ONLY (1,1)=1 is revealed, and totalMines=1 on 2x3?
+  // Then (1,0) and (1,2) are also touched by (1,1)=1 -> 5 cells have 1 mine!
+  // Let's test exact win rate on 2x3 with 1 mine and ONLY (1,1)=1 revealed (5 equal 20% cells):
+  // Clicking (0,1) touches ALL 4 other cells -> if safe, ALWAYS shows '1' (entropy = 0 bit, zero info!!).
+  // Clicking (0,0) touches (0,1) and (1,0) -> if safe, shows '0' (rules out 2 cells!) or '1' (rules out 2 other cells!) -> entropy = 1.0 bit, higher win rate!!
+  {
+    const b = makeBoardFromMines(2, 3, [0], [4]); // (1,1)=1 is idx 4, mine at (0,0)=0
+    const res = solveMinesweeperProbabilities(b);
+    assert.equal(res.safeCount, 0);
+    // All 5 hidden cells have EXACTLY 20.00% mine risk!
+    for (const i of [0, 1, 2, 3, 5]) {
+      assert.equal(res.cells.get(i).label, '20.00%');
+    }
+    const ai = computeAIRecommendation(b, res);
+    assert.ok(ai && ai.winRate.exact);
+    // (0,1) = idx 1 touches all 4 other cells so it ALWAYS shows 1 (0 info, 0 progress!)
+    const mid = ai.candidates.get(1);
+    const corner = ai.candidates.get(0);
+    assert.ok(mid.entropy < 1e-6, `Expected 0 entropy for fully symmetric middle cell, got ${mid.entropy}`);
+    assert.ok(corner.entropy > 0.9, `Expected ~1.0 bit entropy for symmetry-breaking corner, got ${corner.entropy}`);
+    assert.notEqual(ai.best.idx, 1, 'AI #1 must NEVER pick zero-information symmetric middle cell over symmetry-breaking corner!');
+    assert.ok(ai.winRate.value > 55, `Expected exact win rate > 55% (actually 60.00%), got ${ai.winRate.value}`);
+  }
+
+  // 8d: Larger Expert 16x30 heuristic endgame performance & validity test
+  {
+    const rows = 16, cols = 30, totalMines = 99;
+    const mines = new Array(rows * cols).fill(false);
+    // Place 99 mines deterministically away from (8,15)
+    let placed = 0;
+    for (let i = 0; i < rows * cols && placed < totalMines; i++) {
+      const r = Math.floor(i / cols), c = i % cols;
+      if (Math.abs(r - 8) <= 1 && Math.abs(c - 15) <= 1) continue;
+      if ((r * 7 + c * 11) % 4 === 0 || placed < 99 && i > 320) {
+        mines[i] = true;
+        placed++;
+      }
+    }
+    const numbers = new Array(rows * cols).fill(0);
+    for (let i = 0; i < rows * cols; i++) {
+      if (mines[i]) { numbers[i] = -1; continue; }
+      const r = Math.floor(i / cols), c = i % cols;
+      let cnt = 0;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && mines[nr * cols + nc]) cnt++;
+      }
+      numbers[i] = cnt;
+    }
+    // Reveal single cell (8,15) which has number > 0 or create a small non-zero revealed pocket with safeCount=0
+    const revealed = new Array(rows * cols).fill(false);
+    // Pick a single non-zero safe cell so safeCount === 0 immediately
+    let seed = -1;
+    for (let i = 0; i < rows * cols; i++) {
+      if (!mines[i] && numbers[i] === 1) { seed = i; break; }
+    }
+    revealed[seed] = true;
+    const b = { rows, cols, totalMines: placed, revealed, numbers };
+    const res = solveMinesweeperProbabilities(b);
+    assert.equal(res.safeCount, 0);
+    const ai = computeAIRecommendation(b, res);
+    assert.ok(ai && ai.best && ai.winRate);
+    assert.ok(ai.elapsedMs < 120, `Expected fast AI advice, took ${ai.elapsedMs}ms`);
+    assert.ok(ai.winRate.value > 0 && ai.winRate.value < 100);
+    // Should prefer an outside corner (3 neighbors -> highest 0-opening chance) or low-risk frontier cell
+    console.log(`✓ Test 8 (AI #1 entropy + exact Expectimax 50%/25%/60% + Expert 16x30 in ${ai.elapsedMs.toFixed(1)}ms) passed!`);
+  }
+}
+
 

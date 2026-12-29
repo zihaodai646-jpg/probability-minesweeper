@@ -1385,3 +1385,799 @@ export function trySafeSwapOnSymmetricComponent(board, solverRes, targetIdx, opt
     probLabel: ref.label,
   };
 }
+
+// ============================================================================
+// AI #1 RECOMMENDATION (1-PLY INFORMATION ENTROPY + PROGRESS) & ENDGAME WIN RATE
+// ============================================================================
+
+function getNeighborsList(idx, rows, cols) {
+  const r = Math.floor(idx / cols);
+  const c = idx % cols;
+  const out = [];
+  for (let dr = -1; dr <= 1; dr++) {
+    const nr = r + dr;
+    if (nr < 0 || nr >= rows) continue;
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nc = c + dc;
+      if (nc < 0 || nc >= cols) continue;
+      out.push(nr * cols + nc);
+    }
+  }
+  return out;
+}
+
+function logChoose(n, k) {
+  if (k < 0 || k > n) return -Infinity;
+  if (k === 0 || k === n) return 0;
+  k = Math.min(k, n - k);
+  let res = 0;
+  for (let i = 1; i <= k; i++) {
+    res += Math.log(n - k + i) - Math.log(i);
+  }
+  return res;
+}
+
+/**
+ * Exact Bellman / Expectimax endgame solver for small endgames
+ * (total exact configurations <= 48 and active uncertain cells <= 18).
+ * Returns exact maximum achievable win probability and Bellman-optimal move.
+ */
+export function solveExactSmallEndgame(board, solverRes, options = {}) {
+  const { rows, cols, totalMines, revealed, numbers } = board;
+  const maxConfigs = options.maxConfigs ?? 48;
+  const maxActiveCells = options.maxActiveCells ?? 18;
+  const maxNodes = options.maxNodes ?? 20000;
+
+  if (!solverRes || !solverRes.exact || !solverRes.hasRevealed) return null;
+  if (solverRes.totalConfigurations <= 0n || solverRes.totalConfigurations > BigInt(maxConfigs)) {
+    return null;
+  }
+
+  const N = rows * cols;
+  const getFrac = (idx) => {
+    const info = solverRes.cells.get(idx);
+    if (info) return info;
+    return solverRes.outsideProb;
+  };
+
+  const activeCells = [];
+  const certainMines = new Set();
+  for (let i = 0; i < N; i++) {
+    if (revealed[i]) continue;
+    const f = getFrac(i);
+    if (f && f.certainty === 'mine') certainMines.add(i);
+    else activeCells.push(i);
+  }
+
+  if (activeCells.length === 0) {
+    return { exact: true, winRate: 1.0, bestIdx: -1, cellWinRates: new Map(), configCount: 1, configs: [], activeCells: [] };
+  }
+  if (activeCells.length > maxActiveCells) return null;
+
+  const remMines = totalMines - certainMines.size;
+  if (remMines < 0 || remMines > activeCells.length) return null;
+
+  const activeMap = new Map();
+  activeCells.forEach((cellIdx, localIdx) => activeMap.set(cellIdx, localIdx));
+
+  // Build equations from revealed cells touching activeCells
+  const eqs = [];
+  for (let i = 0; i < N; i++) {
+    if (!revealed[i]) continue;
+    const vars = [];
+    let knownM = 0;
+    for (const nb of getNeighborsList(i, rows, cols)) {
+      if (certainMines.has(nb)) knownM++;
+      else if (activeMap.has(nb)) vars.push(activeMap.get(nb));
+    }
+    if (vars.length > 0) {
+      eqs.push({ vars, need: numbers[i] - knownM });
+    }
+  }
+
+  const A = activeCells.length;
+  const varToEqs = Array.from({ length: A }, () => []);
+  eqs.forEach((eq, ei) => {
+    for (const v of eq.vars) varToEqs[v].push(ei);
+  });
+  const eqNeed = eqs.map((e) => e.need);
+  const eqRem = eqs.map((e) => e.vars.length);
+  const assign = new Uint8Array(A);
+  const configs = [];
+
+  const dfs = (step, leftM) => {
+    if (configs.length > maxConfigs) return;
+    if (leftM < 0 || leftM > A - step) return;
+    if (step === A) {
+      if (leftM !== 0) return;
+      for (let ei = 0; ei < eqs.length; ei++) {
+        if (eqNeed[ei] !== 0) return;
+      }
+      configs.push(Uint8Array.from(assign));
+      return;
+    }
+    const inc = varToEqs[step];
+    for (let val = 0; val <= 1; val++) {
+      let ok = true;
+      for (let k = 0; k < inc.length; k++) {
+        const ei = inc[k];
+        eqNeed[ei] -= val;
+        eqRem[ei] -= 1;
+        if (eqNeed[ei] < 0 || eqNeed[ei] > eqRem[ei]) ok = false;
+      }
+      if (ok) {
+        assign[step] = val;
+        dfs(step + 1, leftM - val);
+      }
+      for (let k = 0; k < inc.length; k++) {
+        const ei = inc[k];
+        eqNeed[ei] += val;
+        eqRem[ei] += 1;
+      }
+    }
+  };
+
+  dfs(0, remMines);
+  if (configs.length === 0 || configs.length > maxConfigs) return null;
+
+  const K = configs.length;
+  // Precompute neighbor lists within activeCells + fixed certainMines count per active cell
+  const fixedMineNbrs = new Uint8Array(A);
+  const activeNbrs = Array.from({ length: A }, () => []);
+  for (let u = 0; u < A; u++) {
+    for (const nb of getNeighborsList(activeCells[u], rows, cols)) {
+      if (certainMines.has(nb)) fixedMineNbrs[u]++;
+      else if (activeMap.has(nb)) activeNbrs[u].push(activeMap.get(nb));
+    }
+  }
+
+  // Precompute digit[c][u] for every config c and active cell u
+  const digits = Array.from({ length: K }, (_, c) => {
+    const arr = new Uint8Array(A);
+    const cfg = configs[c];
+    for (let u = 0; u < A; u++) {
+      let cnt = fixedMineNbrs[u];
+      const nbs = activeNbrs[u];
+      for (let j = 0; j < nbs.length; j++) cnt += cfg[nbs[j]];
+      arr[u] = cnt;
+    }
+    return arr;
+  });
+
+  const memo = new Map();
+  let nodes = 0;
+  let aborted = false;
+
+  const popCountBig = (mask) => {
+    let cnt = 0;
+    let x = mask;
+    while (x > 0n) {
+      x &= x - 1n;
+      cnt++;
+    }
+    return cnt;
+  };
+
+  const solveState = (cfgMask, openMask) => {
+    if (aborted) return 0;
+    const key = `${cfgMask.toString(36)}:${openMask}`;
+    if (memo.has(key)) return memo.get(key);
+    if (++nodes > maxNodes) {
+      aborted = true;
+      return 0;
+    }
+
+    const totalC = popCountBig(cfgMask);
+    if (totalC <= 1) {
+      memo.set(key, 1.0);
+      return 1.0;
+    }
+
+    // Collect config indices in cfgMask
+    const cList = [];
+    for (let c = 0; c < K; c++) {
+      if ((cfgMask >> BigInt(c)) & 1n) cList.push(c);
+    }
+
+    // 1. Check for any 0% guaranteed safe unopened cell -> open deterministically!
+    for (let u = 0; u < A; u++) {
+      if ((openMask >> u) & 1) continue;
+      let hasMine = false;
+      for (let j = 0; j < cList.length; j++) {
+        if (configs[cList[j]][u]) { hasMine = true; break; }
+      }
+      if (!hasMine) {
+        const buckets = new Map();
+        for (let j = 0; j < cList.length; j++) {
+          const c = cList[j];
+          const d = digits[c][u];
+          buckets.set(d, (buckets.get(d) || 0n) | (1n << BigInt(c)));
+        }
+        let wr = 0;
+        const nextOpen = openMask | (1 << u);
+        for (const subMask of buckets.values()) {
+          wr += (popCountBig(subMask) / totalC) * solveState(subMask, nextOpen);
+          if (aborted) return 0;
+        }
+        memo.set(key, wr);
+        return wr;
+      }
+    }
+
+    // 2. No 0% safe cell -> evaluate every uncertain unopened cell and take max win rate
+    let bestWR = 0;
+    for (let u = 0; u < A; u++) {
+      if ((openMask >> u) & 1) continue;
+      let safeCount = 0;
+      const buckets = new Map();
+      for (let j = 0; j < cList.length; j++) {
+        const c = cList[j];
+        if (!configs[c][u]) {
+          safeCount++;
+          const d = digits[c][u];
+          buckets.set(d, (buckets.get(d) || 0n) | (1n << BigInt(c)));
+        }
+      }
+      if (safeCount === 0) continue; // 100% mine in this state
+      let wr = 0;
+      const nextOpen = openMask | (1 << u);
+      for (const subMask of buckets.values()) {
+        wr += (popCountBig(subMask) / totalC) * solveState(subMask, nextOpen);
+        if (aborted) return 0;
+      }
+      if (wr > bestWR) bestWR = wr;
+      if (bestWR >= 0.999999) break;
+    }
+
+    memo.set(key, bestWR);
+    return bestWR;
+  };
+
+  const fullCfgMask = (1n << BigInt(K)) - 1n;
+  const cellWinRates = new Map();
+  let bestLocal = -1;
+  let bestWR = -1;
+  let bestTieEntropy = -1;
+
+  for (let u = 0; u < A; u++) {
+    let safeCount = 0;
+    const buckets = new Map();
+    for (let c = 0; c < K; c++) {
+      if (!configs[c][u]) {
+        safeCount++;
+        const d = digits[c][u];
+        buckets.set(d, (buckets.get(d) || 0n) | (1n << BigInt(c)));
+      }
+    }
+    if (safeCount === 0) continue;
+    let wr = 0;
+    let ent = 0;
+    for (const subMask of buckets.values()) {
+      const cnt = popCountBig(subMask);
+      const q = cnt / safeCount;
+      if (q > 0) ent -= q * Math.log2(q);
+      wr += (cnt / K) * solveState(subMask, 1 << u);
+      if (aborted) return null;
+    }
+    cellWinRates.set(activeCells[u], wr);
+    if (wr > bestWR + 1e-9 || (Math.abs(wr - bestWR) <= 1e-9 && ent > bestTieEntropy)) {
+      bestWR = wr;
+      bestLocal = u;
+      bestTieEntropy = ent;
+    }
+  }
+
+  return {
+    exact: true,
+    winRate: Math.max(0, Math.min(1, bestWR)),
+    bestIdx: bestLocal >= 0 ? activeCells[bestLocal] : -1,
+    cellWinRates,
+    configCount: K,
+    configs,
+    digits,
+    activeCells,
+    activeMap,
+  };
+}
+
+/**
+ * Counts isolated unavoidable symmetric deadlocks (e.g. isolated 50/50 components)
+ * excluding the component containing `excludeIdx`, for mid/large endgame win-rate estimation.
+ */
+function findExtraIsolatedDeadlocks(board, solverRes, excludeIdx) {
+  const { rows, cols, revealed } = board;
+  const N = rows * cols;
+  const getFrac = (idx) => {
+    const info = solverRes.cells.get(idx);
+    if (info) return info;
+    return {
+      num: solverRes.outsideMineWays,
+      den: solverRes.totalConfigurations,
+      certainty: solverRes.outsideProb.certainty,
+      value: solverRes.outsideProb.value,
+    };
+  };
+  const isActive = (idx) => !revealed[idx] && getFrac(idx).certainty !== 'mine';
+
+  const visited = new Uint8Array(N);
+  const visitedRev = new Uint8Array(N);
+  let prod = 1.0;
+  let deadlockCount = 0;
+  let deadlockCells = 0;
+
+  for (let start = 0; start < N; start++) {
+    if (visited[start] || !isActive(start)) continue;
+    const queue = [start];
+    visited[start] = 1;
+    const comp = [];
+    let containsExclude = false;
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      comp.push(cur);
+      if (cur === excludeIdx) containsExclude = true;
+      for (const nb of getNeighborsList(cur, rows, cols)) {
+        if (isActive(nb)) {
+          if (!visited[nb]) {
+            visited[nb] = 1;
+            queue.push(nb);
+          }
+        } else if (revealed[nb] && !visitedRev[nb]) {
+          visitedRev[nb] = 1;
+          for (const rnb of getNeighborsList(nb, rows, cols)) {
+            if (isActive(rnb) && !visited[rnb]) {
+              visited[rnb] = 1;
+              queue.push(rnb);
+            }
+          }
+        }
+      }
+    }
+
+    if (containsExclude || comp.length < 2 || comp.length > 8) continue;
+    // Check if every cell in this small isolated component has identical uncertain probability
+    const f0 = getFrac(comp[0]);
+    if (f0.certainty !== 'uncertain') continue;
+    let allEqual = true;
+    for (let k = 1; k < comp.length; k++) {
+      const fk = getFrac(comp[k]);
+      if (fk.certainty !== 'uncertain' || fk.num * f0.den !== f0.num * fk.den) {
+        allEqual = false;
+        break;
+      }
+    }
+    if (allEqual) {
+      const p = f0.value / 100;
+      prod *= Math.max(0.05, 1 - p);
+      deadlockCount++;
+      deadlockCells += comp.length;
+    }
+  }
+  return { prod, deadlockCount, deadlockCells };
+}
+
+/**
+ * Computes AI #1 recommended move (combining survival rate, 1-ply exact conditional
+ * Shannon entropy, 1-ply progress probability P_prog, expected newly deduced 0% cells,
+ * and exact/heuristic endgame win-rate estimation) when no 0% guaranteed safe cell exists.
+ */
+export function computeAIRecommendation(board, solverRes, options = {}) {
+  const { rows, cols, totalMines, revealed, numbers } = board;
+  const maxCandidates = options.maxCandidates ?? 10;
+  const timeBudgetMs = options.timeBudgetMs ?? 45;
+
+  if (!solverRes || !solverRes.hasRevealed || solverRes.safeCount > 0) {
+    return null;
+  }
+
+  const tStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const N = rows * cols;
+  const LOG2_9 = Math.log2(9);
+
+  // Step 1: Attempt exact small-endgame Expectimax tree if configuration space is small
+  const exactTree = solveExactSmallEndgame(board, solverRes);
+
+  // Step 2: Gather candidate cells (lowest-risk L1/L2 + strategic corner/edge outside cells)
+  const probOf = (idx) => {
+    const info = solverRes.cells.get(idx);
+    if (info) return info.value / 100;
+    return solverRes.outsideProb ? solverRes.outsideProb.value / 100 : 0.2;
+  };
+  const certaintyOf = (idx) => {
+    const info = solverRes.cells.get(idx);
+    if (info) return info.certainty;
+    return solverRes.outsideProb ? solverRes.outsideProb.certainty : 'uncertain';
+  };
+
+  const frontierCands = [];
+  for (const [idx, info] of solverRes.cells.entries()) {
+    if (info.certainty === 'uncertain') {
+      frontierCands.push({ idx, risk: info.value / 100, layer: info.layer });
+    }
+  }
+  frontierCands.sort((a, b) => a.risk - b.risk || a.layer - b.layer || a.idx - b.idx);
+
+  const minRisk = solverRes.bestGuess
+    ? solverRes.bestGuess.fmt.value / 100
+    : (frontierCands.length > 0 ? frontierCands[0].risk : solverRes.outsideProb.value / 100);
+
+  const selectedSet = new Set();
+  const candidateList = [];
+  const addCand = (idx, isOutside = false) => {
+    if (idx < 0 || selectedSet.has(idx) || revealed[idx] || certaintyOf(idx) === 'mine') return;
+    selectedSet.add(idx);
+    candidateList.push({ idx, risk: probOf(idx), isOutside });
+  };
+
+  if (exactTree && exactTree.exact && exactTree.bestIdx >= 0) {
+    addCand(exactTree.bestIdx, !solverRes.cells.has(exactTree.bestIdx));
+  }
+
+  for (const fc of frontierCands) {
+    if (candidateList.length >= Math.max(4, maxCandidates - 2)) break;
+    if (candidateList.length >= 4 && fc.risk > minRisk + 0.14) break;
+    addCand(fc.idx, false);
+  }
+
+  // Add up to 2 strategic outside cells (prefer corner with 3 neighbors, then edge with 5)
+  if (solverRes.outsideCount > 0 && solverRes.outsideProb.certainty === 'uncertain') {
+    const outRisk = solverRes.outsideProb.value / 100;
+    if (outRisk <= minRisk + 0.10 || candidateList.length < 3) {
+      let bestCorner = -1;
+      let bestEdge = -1;
+      let bestInterior = -1;
+      for (let i = 0; i < N; i++) {
+        if (revealed[i] || solverRes.cells.has(i)) continue;
+        const deg = getNeighborsList(i, rows, cols).length;
+        if (deg <= 3 && bestCorner < 0) bestCorner = i;
+        else if (deg <= 5 && bestEdge < 0) bestEdge = i;
+        else if (bestInterior < 0) bestInterior = i;
+        if (bestCorner >= 0 && bestEdge >= 0) break;
+      }
+      if (bestCorner >= 0) addCand(bestCorner, true);
+      if (bestEdge >= 0 && candidateList.length < maxCandidates) addCand(bestEdge, true);
+      else if (bestCorner < 0 && bestInterior >= 0 && candidateList.length < maxCandidates) addCand(bestInterior, true);
+    }
+  }
+
+  if (candidateList.length === 0) return null;
+
+  const p0 = solverRes.outsideProb ? solverRes.outsideProb.value / 100 : 0.2;
+  const fallbackNextRisk = frontierCands.length >= 2
+    ? Math.min(frontierCands[1].risk, Math.max(minRisk, p0))
+    : Math.max(minRisk, p0);
+
+  // Helper: fast Poisson-Binomial / Hypergeometric fallback for a candidate
+  const evalFastApprox = (idx, risk, isOutside) => {
+    const nbrs = getNeighborsList(idx, rows, cols);
+    const hiddenUncertain = [];
+    for (const nb of nbrs) {
+      if (!revealed[nb] && certaintyOf(nb) === 'uncertain') hiddenUncertain.push(nb);
+    }
+    const k = hiddenUncertain.length;
+    const survival = Math.max(0, 1 - risk);
+
+    // Exact Hypergeometric for pure outside cells, or Poisson-Binomial for mixed neighbors
+    let dist;
+    if (isOutside && solverRes.outsideCount > k) {
+      const U = Math.max(k + 1, solverRes.outsideCount - 1);
+      const R = Math.max(0, Math.min(U, Math.round(U * p0)));
+      dist = new Array(k + 1).fill(0);
+      const logDen = logChoose(U, k);
+      for (let v = 0; v <= k; v++) {
+        if (v <= R && k - v <= U - R) {
+          dist[v] = Math.exp(logChoose(R, v) + logChoose(U - R, k - v) - logDen);
+        }
+      }
+    } else {
+      dist = [1];
+      for (const nb of hiddenUncertain) {
+        const p = Math.max(0, Math.min(1, probOf(nb)));
+        const next = new Array(dist.length + 1).fill(0);
+        for (let j = 0; j < dist.length; j++) {
+          next[j] += dist[j] * (1 - p);
+          next[j + 1] += dist[j] * p;
+        }
+        dist = next;
+      }
+    }
+
+    let entropy = 0;
+    for (let v = 0; v < dist.length; v++) {
+      if (dist[v] > 1e-12) entropy -= dist[v] * Math.log2(dist[v]);
+    }
+    const q0 = dist[0] || 0;
+    const progressProb = k > 0 ? q0 : 0;
+    const expectedNewSafe = k * q0;
+    const twoStepSurvival = survival * (progressProb + (1 - progressProb) * (1 - fallbackNextRisk));
+    const normEnt = entropy / LOG2_9;
+    const aiScore = twoStepSurvival * (1 + 0.025 * normEnt + 0.015 * Math.log(1 + expectedNewSafe));
+
+    return {
+      idx,
+      mineRisk: risk,
+      survival,
+      entropy,
+      progressProb,
+      expectedNewSafe,
+      twoStepSurvival,
+      aiScore,
+      exact1Ply: isOutside,
+      exactWinRate: exactTree ? exactTree.cellWinRates.get(idx) ?? null : null,
+      isCorner: nbrs.length <= 3,
+      isOutside,
+    };
+  };
+
+  // Helper: exact 1-ply evaluation using exactTree configs OR exact BigInt solver
+  const evalExact1Ply = (idx, risk, isOutside) => {
+    const nbrs = getNeighborsList(idx, rows, cols);
+    const touchesFrontier = nbrs.some((nb) => revealed[nb] || solverRes.cells.has(nb));
+    if (isOutside && !touchesFrontier) {
+      return evalFastApprox(idx, risk, true);
+    }
+
+    const survival = Math.max(0, 1 - risk);
+
+    // Fast exact path if exactTree already enumerated all valid configs
+    if (exactTree && exactTree.exact && exactTree.activeMap.has(idx)) {
+      const u = exactTree.activeMap.get(idx);
+      const { configs, digits, activeCells } = exactTree;
+      const K = configs.length;
+      const buckets = new Map();
+      let safeTotal = 0;
+      for (let c = 0; c < K; c++) {
+        if (!configs[c][u]) {
+          safeTotal++;
+          const d = digits[c][u];
+          if (!buckets.has(d)) buckets.set(d, []);
+          buckets.get(d).push(c);
+        }
+      }
+      if (safeTotal === 0) return evalFastApprox(idx, risk, isOutside);
+
+      let entropy = 0;
+      let progressProb = 0;
+      let expectedNewSafe = 0;
+      let expectedNextSurv = 0;
+
+      for (const cArr of buckets.values()) {
+        const q = cArr.length / safeTotal;
+        if (q > 1e-12) entropy -= q * Math.log2(q);
+        // Count newly guaranteed 0% safe cells in this digit branch
+        let newSafe = 0;
+        let minNextRisk = 1.0;
+        for (let a = 0; a < activeCells.length; a++) {
+          if (a === u) continue;
+          let mCnt = 0;
+          for (let j = 0; j < cArr.length; j++) mCnt += configs[cArr[j]][a];
+          if (mCnt === 0) newSafe++;
+          else if (mCnt < cArr.length) {
+            const r = mCnt / cArr.length;
+            if (r < minNextRisk) minNextRisk = r;
+          }
+        }
+        if (newSafe > 0) {
+          progressProb += q;
+          expectedNewSafe += q * newSafe;
+          expectedNextSurv += q * 1.0;
+        } else {
+          expectedNextSurv += q * (1 - (minNextRisk < 1 ? minNextRisk : fallbackNextRisk));
+        }
+      }
+
+      const twoStepSurvival = survival * expectedNextSurv;
+      const normEnt = entropy / LOG2_9;
+      const aiScore = twoStepSurvival * (1 + 0.025 * normEnt + 0.015 * Math.log(1 + expectedNewSafe));
+      return {
+        idx,
+        mineRisk: risk,
+        survival,
+        entropy,
+        progressProb,
+        expectedNewSafe,
+        twoStepSurvival,
+        aiScore,
+        exact1Ply: true,
+        exactWinRate: exactTree.cellWinRates.get(idx) ?? null,
+        isCorner: nbrs.length <= 3,
+        isOutside,
+      };
+    }
+
+    // General exact 1-ply via BigInt totalConfigurations ratio
+    let knownMines = 0;
+    let uncertainCnt = 0;
+    for (const nb of nbrs) {
+      if (revealed[nb]) continue;
+      const cert = certaintyOf(nb);
+      if (cert === 'mine') knownMines++;
+      else if (cert === 'uncertain') uncertainCnt++;
+    }
+
+    if (uncertainCnt === 0) {
+      const twoStepSurvival = survival * (1 - fallbackNextRisk);
+      return {
+        idx,
+        mineRisk: risk,
+        survival,
+        entropy: 0,
+        progressProb: 0,
+        expectedNewSafe: 0,
+        twoStepSurvival,
+        aiScore: twoStepSurvival,
+        exact1Ply: true,
+        exactWinRate: null,
+        isCorner: nbrs.length <= 3,
+        isOutside,
+      };
+    }
+
+    const rev2 = revealed.slice();
+    const num2 = numbers.slice();
+    rev2[idx] = true;
+
+    const branches = [];
+    let sumWays = 0n;
+    let allExact = true;
+
+    for (let v = knownMines; v <= knownMines + uncertainCnt; v++) {
+      if (nowMs() - tStart > timeBudgetMs) {
+        allExact = false;
+        break;
+      }
+      num2[idx] = v;
+      const resV = solveMinesweeperProbabilities({
+        rows,
+        cols,
+        totalMines,
+        revealed: rev2,
+        numbers: num2,
+      });
+      if (!resV.exact) {
+        allExact = false;
+        break;
+      }
+      if (resV.totalConfigurations > 0n) {
+        sumWays += resV.totalConfigurations;
+        const nextBestRisk = resV.safeCount > 0
+          ? 0
+          : (resV.bestGuess ? resV.bestGuess.fmt.value / 100 : fallbackNextRisk);
+        branches.push({
+          v,
+          ways: resV.totalConfigurations,
+          newSafe: resV.safeCount,
+          nextBestRisk,
+        });
+      }
+    }
+
+    if (!allExact || sumWays === 0n) {
+      return evalFastApprox(idx, risk, isOutside);
+    }
+
+    let entropy = 0;
+    let progressProb = 0;
+    let expectedNewSafe = 0;
+    let expectedNextSurv = 0;
+    const SCALE = 1000000n;
+
+    for (const br of branches) {
+      const q = Number((br.ways * SCALE) / sumWays) / 1000000;
+      if (q > 1e-12) entropy -= q * Math.log2(q);
+      if (br.newSafe > 0) {
+        progressProb += q;
+        expectedNewSafe += q * br.newSafe;
+        expectedNextSurv += q * 1.0;
+      } else {
+        expectedNextSurv += q * (1 - br.nextBestRisk);
+      }
+    }
+
+    const twoStepSurvival = survival * expectedNextSurv;
+    const normEnt = entropy / LOG2_9;
+    const aiScore = twoStepSurvival * (1 + 0.025 * normEnt + 0.015 * Math.log(1 + expectedNewSafe));
+
+    return {
+      idx,
+      mineRisk: risk,
+      survival,
+      entropy,
+      progressProb,
+      expectedNewSafe,
+      twoStepSurvival,
+      aiScore,
+      exact1Ply: true,
+      exactWinRate: null,
+      isCorner: nbrs.length <= 3,
+      isOutside,
+    };
+  };
+
+  const evaluated = [];
+  const candidateMap = new Map();
+  for (const c of candidateList) {
+    const useExact = nowMs() - tStart <= timeBudgetMs;
+    const ev = useExact ? evalExact1Ply(c.idx, c.risk, c.isOutside) : evalFastApprox(c.idx, c.risk, c.isOutside);
+    evaluated.push(ev);
+    candidateMap.set(ev.idx, ev);
+  }
+
+  // Pick AI #1 recommendation
+  let best = evaluated[0];
+  if (exactTree && exactTree.exact && exactTree.bestIdx >= 0 && candidateMap.has(exactTree.bestIdx)) {
+    best = candidateMap.get(exactTree.bestIdx);
+  } else {
+    for (let i = 1; i < evaluated.length; i++) {
+      const cur = evaluated[i];
+      if (cur.aiScore > best.aiScore + 1e-9 || (Math.abs(cur.aiScore - best.aiScore) <= 1e-9 && cur.mineRisk < best.mineRisk)) {
+        best = cur;
+      }
+    }
+  }
+
+  // Build concise human-readable reason comparing AI #1 vs pure lowest-risk pick
+  const lowestIdx = solverRes.bestGuess ? solverRes.bestGuess.idx : best.idx;
+  const differsFromLowest = best.idx !== lowestIdx;
+  let reason = '';
+  if (exactTree && exactTree.exact) {
+    reason = differsFromLowest
+      ? `精确残局树最优：虽雷率略高，但通关胜率 ${(exactTree.winRate * 100).toFixed(2)}% 高于最低雷率格`
+      : `精确残局树最优解：理论最高通关胜率 ${(exactTree.winRate * 100).toFixed(2)}%`;
+  } else if (differsFromLowest) {
+    reason = `破局力更强：点开后 ${(best.progressProb * 100).toFixed(0)}% 概率立刻出 0% 安全格（熵 ${best.entropy.toFixed(2)} bit），两步生还率优于纯最低雷率格`;
+  } else if (best.isCorner && best.isOutside) {
+    reason = `外层角落优选：3 邻格出 0 开片概率 ${(best.progressProb * 100).toFixed(0)}%，兼顾低风险与破局收益`;
+  } else {
+    reason = `综合最优：生还率 ${(best.survival * 100).toFixed(1)}% · 破局率 ${(best.progressProb * 100).toFixed(0)}% · 信息熵 ${best.entropy.toFixed(2)} bit`;
+  }
+
+  // Step 4: Exact or Heuristic Endgame Win-Rate Estimation
+  let winRateInfo;
+  if (exactTree && exactTree.exact) {
+    const pct = exactTree.winRate * 100;
+    winRateInfo = {
+      exact: true,
+      value: pct,
+      label: `${pct.toFixed(2)}%`,
+      method: 'exact_tree',
+      configCount: exactTree.configCount,
+      deadlockCount: 0,
+    };
+  } else {
+    let unrevealedCnt = 0;
+    let certainMineCnt = 0;
+    for (let i = 0; i < N; i++) {
+      if (!revealed[i]) {
+        unrevealedCnt++;
+        if (certaintyOf(i) === 'mine') certainMineCnt++;
+      }
+    }
+    const { prod: deadlockProd, deadlockCount, deadlockCells } = findExtraIsolatedDeadlocks(board, solverRes, best.idx);
+    const activeUnknown = Math.max(0, unrevealedCnt - certainMineCnt - deadlockCells - Math.round(best.expectedNewSafe));
+    const estExtraGuesses = Math.max(0, (activeUnknown - 8) / 30);
+    const eta = 0.75;
+    const rawEst = best.twoStepSurvival * deadlockProd * Math.pow(Math.max(0.05, 1 - eta * p0), estExtraGuesses);
+    const pct = Math.max(0.1, Math.min(99.9, rawEst * 100));
+    winRateInfo = {
+      exact: false,
+      value: pct,
+      label: `~${pct.toFixed(1)}%`,
+      method: 'heuristic',
+      deadlockCount,
+      estExtraGuesses,
+    };
+  }
+
+  return {
+    best,
+    reason,
+    differsFromLowest,
+    winRate: winRateInfo,
+    candidates: candidateMap,
+    evaluatedCount: evaluated.length,
+    elapsedMs: nowMs() - tStart,
+  };
+}
+

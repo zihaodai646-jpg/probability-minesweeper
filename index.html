@@ -519,6 +519,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.38);
     }
 
+    .cell-ai-pick {
+      outline: 2.5px solid #06b6d4;
+      outline-offset: -1px;
+      z-index: 3;
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.36);
+    }
+
     .cell-selected {
       outline: 2.5px solid #2563eb;
       outline-offset: -1px;
@@ -770,6 +777,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 
     body.is-fullscreen #analysis-panel > div:first-child {
       flex-wrap: nowrap !important;
+    }
+
+    body.is-fullscreen #ai-advice-row {
+      flex-wrap: nowrap !important;
+    }
+
+    body.is-fullscreen #ai-advice-row #ai-best-reason {
+      display: none !important;
     }
 
     body.is-fullscreen #challenge-status-card #ch-card-detail {
@@ -1806,6 +1821,18 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           </div>
         </div>
 
+        <div id="ai-advice-row" class="hidden pt-1.5 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+            <span class="px-2 py-0.5 rounded-full font-bold shrink-0" style="background:rgba(6,182,212,0.16);color:#0891b2;border:1px solid rgba(6,182,212,0.45);">🤖 AI一选</span>
+            <strong id="ai-best-coord" class="font-mono tabular-nums text-[var(--foreground)]"></strong>
+            <span id="ai-best-metrics" class="font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span id="ai-winrate-pill" class="px-2 py-0.5 rounded-full font-mono tabular-nums font-bold" style="background:rgba(124,58,237,0.14);color:#7c3aed;border:1px solid rgba(124,58,237,0.38);"></span>
+          </div>
+          <p id="ai-best-reason" class="w-full text-[var(--muted-foreground)] leading-snug"></p>
+        </div>
+
         <div id="cell-readout" class="pt-1.5 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-[var(--muted-foreground)]">
           <span id="readout-main">提示：实框为外第 1 层（紧邻已开格），虚框为外第 2 层；概率仅基于已开数字与总雷数精确计算，不受误标旗影响。</span>
           <span id="readout-meta" class="font-mono tabular-nums shrink-0"></span>
@@ -1831,7 +1858,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm sm:text-base font-bold">概率计算方法论与实战速判指南（授人以渔）</h2>
-            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">不仅给结论（速查模型），更系统拆解<strong>「3~5 秒实战快速估算法」</strong>与<strong>「稍严格手算精确推导法」</strong>，让你面对任意陌生残局都能独立算出真实雷率。</p>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">不仅给结论（速查模型），更系统拆解<strong>「3~5 秒快速估算法」</strong>、<strong>「稍严格精确手算法」</strong>与<strong>「信息熵 · AI 一选 · 残局胜率公式」</strong>，让你面对任意陌生残局都能独立做出最优决策。</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button type="button" data-goto-train="opening" class="goto-train-btn px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-semibold cursor-pointer hover:border-[var(--primary)]">
@@ -1847,6 +1874,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           <a href="#guide-method-fast" class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-semibold hover:border-[var(--primary)]" style="text-decoration:none;color:inherit">⚡ 一、3~5秒快速估算法</a>
           <a href="#guide-method-rigorous" class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-semibold hover:border-[var(--primary)]" style="text-decoration:none;color:inherit">📐 二、稍严格精确手算法</a>
           <a href="#guide-patterns-grid" class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-semibold hover:border-[var(--primary)]" style="text-decoration:none;color:inherit">📖 三、6大经典残局速查</a>
+          <a href="#guide-method-entropy" class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-semibold hover:border-[var(--primary)]" style="text-decoration:none;color:inherit">🤖 四、信息熵、AI一选与残局胜率</a>
         </div>
       </div>
 
@@ -2192,6 +2220,86 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           <p>• <strong>① 心算锚点法</strong>：看到 <code>90%+</code> 极高雷时，先在脑中「假设它是雷」——与它共享同一个数字 <code>1</code> 的另一侧空格，往往就是成对共生的<strong>极低概率空（&lt;10%）</strong>，立刻去开那一格！</p>
           <p>• <strong>② 破局信息量权衡</strong>：若两格都极安全且雷率相近（例如甲 <code>4%</code> 孤立无信息，乙 <code>6%</code> 紧邻 <code>94%</code> 高危雷），优先开<strong>能立刻验证高危雷、打通残局的乙格</strong>，多步总胜率反而更高！</p>
           <p>• <strong>③ 标旗铁律</strong>：实操中<strong>只对逻辑推导出的 <code>100%</code> 确定雷插红旗</strong>；高概率猜测格仅记在脑中，等开完极低空拿到新数字实锤后再插旗和弦。</p>
+        </div>
+      </article>
+
+      <!-- ================================================================= -->
+      <!-- MODULE D: INFORMATION ENTROPY, AI #1 & ENDGAME WIN-RATE TUTORIAL  -->
+      <!-- ================================================================= -->
+      <article id="guide-method-entropy" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs leading-relaxed">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+          <div>
+            <span class="px-2 py-0.5 rounded-full font-bold mr-1.5" style="background:rgba(6,182,212,0.16);color:#0891b2;">高阶进阶 · 🤖 AI一选原理</span>
+            <h3 class="inline text-sm sm:text-base font-bold">四、信息熵 3 秒估算、实战挑一选与残局胜率公式</h3>
+          </div>
+          <span class="font-mono text-[var(--muted-foreground)]">无确定格时自动计算 · 棋盘青框 🤖 标出</span>
+        </div>
+
+        <p class="text-[var(--muted-foreground)]">
+          单看最低雷率只保证「这一步活下来」，而<strong>AI 一选（🤖）</strong>追求的是「整局活到最后」。在没有 <code>0%</code> 安全格时，程序会结合<strong>条件香农信息熵 H(i)</strong>、<strong>一步破局率 P_prog(i)</strong> 与<strong>小残局精确博弈树</strong>，在「当下生还率」与「活下来后的信息破局收益」之间做全局最优权衡。
+        </p>
+
+        <!-- 1. Fast Entropy Table & True vs Fake Entropy -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="font-bold text-sm" style="color:#0891b2;">① 信息熵 3 秒心算速查（以高级 p₀ ≈ 21% 为例）</div>
+            <p class="text-[var(--muted-foreground)]">
+              定义：<code>H(i) = -∑ q_v · log₂(q_v)</code>（假设非雷后出现数字 <code>v</code> 的条件分布）。若周围有 <code>k</code> 个近似独立未知格，可近似 <code>H ≈ ½·log₂(2πe·k·p(1-p))</code>，实战直接背 4 个锚点：
+            </p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse font-mono tabular-nums">
+                <thead>
+                  <tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)]">
+                    <th class="py-1 pr-2">位置</th>
+                    <th class="py-1 px-2">未知邻格 k</th>
+                    <th class="py-1 px-2">熵估算 H</th>
+                    <th class="py-1 pl-2">出 0 开片率</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="border-b border-[var(--card-border)]"><td class="py-1 pr-2 font-sans">强约束边角</td><td class="py-1 px-2">1~2</td><td class="py-1 px-2">0.7~1.1 bit</td><td class="py-1 pl-2 text-[var(--success)] font-bold">62%~79%</td></tr>
+                  <tr class="border-b border-[var(--card-border)]"><td class="py-1 pr-2 font-sans">外层角落格</td><td class="py-1 px-2">3</td><td class="py-1 px-2">~1.3 bit</td><td class="py-1 pl-2 text-[var(--success)] font-bold">~49%</td></tr>
+                  <tr class="border-b border-[var(--card-border)]"><td class="py-1 pr-2 font-sans">外层边线格</td><td class="py-1 px-2">5</td><td class="py-1 px-2">~1.6 bit</td><td class="py-1 pl-2">~31%</td></tr>
+                  <tr><td class="py-1 pr-2 font-sans">中腹盲区格</td><td class="py-1 px-2">8</td><td class="py-1 px-2">~1.9 bit</td><td class="py-1 pl-2 text-[var(--warning)]">仅 ~15% (虚熵)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="font-bold text-sm text-[var(--warning)]">② 必懂防坑：区分「真熵」与「虚熵」+ 实战 4 步挑一选</div>
+            <ul class="space-y-1 text-[var(--muted-foreground)]">
+              <li>• <strong>对称接触 = 0 有效信息</strong>：面对一对 <code>50/50</code> 雷，若你点的格<strong>同时挨着两格</strong>，无论雷在左还是右贡献永远是 <code>+1</code>，白白浪费一格！必须选<strong>只挨着其中一格</strong>的偏置位来「破对称」。</li>
+              <li>• <strong>实战 4 步流程</strong>：① 先圈出雷率最低前 2~3 格（高出 <code>+6%~8%</code> 直接淘汰）；② 纯孤立死局 <code>50/50</code> 不改胜率，非孤立 <code>50/50</code> 留到最后绕行破对称；③ 同风险带优先选「破对称 ＞ 贴多边 ＞ 抢角落出 0」；④ 经典反直觉：<code>22%</code> 格若 <code>90%</code> 破局（两步生还 <code>76.05%</code>），远胜 <code>18%</code> 信息死胡同（下一步猜 <code>25%</code>，两步生还仅 <code>61.5%</code>）！</li>
+            </ul>
+            <p class="font-bold text-[var(--foreground)]">口诀：「破对称 ＞ 贴多边 ＞ 抢角落出 0 ＞ 孤立中腹虚熵！」</p>
+          </div>
+        </div>
+
+        <!-- 2. AI #1 Scoring Formula & Endgame Win-Rate Formula -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-bold text-sm" style="color:#2563eb;">③ AI 一选核心公式（已内置于本程序求解器）</div>
+            <div class="p-2 rounded-md font-mono text-[11px] bg-[var(--card)] border border-[var(--card-border)] leading-relaxed">
+              W_2step(i) = (1 - p_i) × ∑ q_{i,v} × [新安全格&gt;0 ? 1 : (1 - p_next(i,v))]<br />
+              Score_AI(i) = W_2step(i) × (1 + 0.025·H_norm(i) + 0.015·ln(1 + E_safe(i)))
+            </div>
+            <p class="text-[var(--muted-foreground)]">
+              程序利用 <code>BigInt</code> 合法方案数之比精确求出条件分支概率 <code>q_{i,v}</code>、破局率 <code>P_prog(i)</code> 与条件熵 <code>H(i)</code>；若剩余局面足够小（≤48 合法方案、≤18 活跃格），则直接切换到<strong>精确 Expectimax 博弈树</strong>给出绝对理论最优解！
+            </p>
+          </div>
+
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-bold text-sm" style="color:#7c3aed;">④ 残局胜率估算公式（精确递推 + 中大盘快估）</div>
+            <div class="p-2 rounded-md font-mono text-[11px] bg-[var(--card)] border border-[var(--card-border)] leading-relaxed">
+              【小残局精确】 W(S) = max_i { (1 - p_i) · ∑ P(N_i=v | safe) · W(S_{i→v}) }<br />
+              【独立区块】 W_total = ∏ W(C_k) （例：两个独立 50/50 → 0.5×0.5 = 25%）<br />
+              【中大盘快估】 W_est ≈ (∏ W_死局) × W_2step(i*) × (1 - 0.75·p₀)^g_hat
+            </div>
+            <p class="text-[var(--muted-foreground)]">
+              其中 <code>g_hat ≈ max(0, (U_活跃 - 8) / 30)</code> 为剩余预计被迫猜雷次数，<code>0.75</code> 为高手策略折减系数。界面顶部「分析栏」会直接标注当前是<strong>精确残局胜率</strong>还是<strong>中大盘估算胜率</strong>。
+            </p>
+          </div>
         </div>
       </article>
     </section>
@@ -4218,6 +4326,802 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       return out;
     }
 
+    // ============================================================================
+    // AI #1 RECOMMENDATION (1-PLY INFORMATION ENTROPY + PROGRESS) & ENDGAME WIN RATE
+    // ============================================================================
+
+    function getNeighborsList(idx, rows, cols) {
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      const out = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        const nr = r + dr;
+        if (nr < 0 || nr >= rows) continue;
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nc = c + dc;
+          if (nc < 0 || nc >= cols) continue;
+          out.push(nr * cols + nc);
+        }
+      }
+      return out;
+    }
+
+    function logChoose(n, k) {
+      if (k < 0 || k > n) return -Infinity;
+      if (k === 0 || k === n) return 0;
+      k = Math.min(k, n - k);
+      let res = 0;
+      for (let i = 1; i <= k; i++) {
+        res += Math.log(n - k + i) - Math.log(i);
+      }
+      return res;
+    }
+
+    /**
+     * Exact Bellman / Expectimax endgame solver for small endgames
+     * (total exact configurations <= 48 and active uncertain cells <= 18).
+     * Returns exact maximum achievable win probability and Bellman-optimal move.
+     */
+    function solveExactSmallEndgame(board, solverRes, options = {}) {
+      const { rows, cols, totalMines, revealed, numbers } = board;
+      const maxConfigs = options.maxConfigs ?? 48;
+      const maxActiveCells = options.maxActiveCells ?? 18;
+      const maxNodes = options.maxNodes ?? 20000;
+
+      if (!solverRes || !solverRes.exact || !solverRes.hasRevealed) return null;
+      if (solverRes.totalConfigurations <= 0n || solverRes.totalConfigurations > BigInt(maxConfigs)) {
+        return null;
+      }
+
+      const N = rows * cols;
+      const getFrac = (idx) => {
+        const info = solverRes.cells.get(idx);
+        if (info) return info;
+        return solverRes.outsideProb;
+      };
+
+      const activeCells = [];
+      const certainMines = new Set();
+      for (let i = 0; i < N; i++) {
+        if (revealed[i]) continue;
+        const f = getFrac(i);
+        if (f && f.certainty === 'mine') certainMines.add(i);
+        else activeCells.push(i);
+      }
+
+      if (activeCells.length === 0) {
+        return { exact: true, winRate: 1.0, bestIdx: -1, cellWinRates: new Map(), configCount: 1, configs: [], activeCells: [] };
+      }
+      if (activeCells.length > maxActiveCells) return null;
+
+      const remMines = totalMines - certainMines.size;
+      if (remMines < 0 || remMines > activeCells.length) return null;
+
+      const activeMap = new Map();
+      activeCells.forEach((cellIdx, localIdx) => activeMap.set(cellIdx, localIdx));
+
+      // Build equations from revealed cells touching activeCells
+      const eqs = [];
+      for (let i = 0; i < N; i++) {
+        if (!revealed[i]) continue;
+        const vars = [];
+        let knownM = 0;
+        for (const nb of getNeighborsList(i, rows, cols)) {
+          if (certainMines.has(nb)) knownM++;
+          else if (activeMap.has(nb)) vars.push(activeMap.get(nb));
+        }
+        if (vars.length > 0) {
+          eqs.push({ vars, need: numbers[i] - knownM });
+        }
+      }
+
+      const A = activeCells.length;
+      const varToEqs = Array.from({ length: A }, () => []);
+      eqs.forEach((eq, ei) => {
+        for (const v of eq.vars) varToEqs[v].push(ei);
+      });
+      const eqNeed = eqs.map((e) => e.need);
+      const eqRem = eqs.map((e) => e.vars.length);
+      const assign = new Uint8Array(A);
+      const configs = [];
+
+      const dfs = (step, leftM) => {
+        if (configs.length > maxConfigs) return;
+        if (leftM < 0 || leftM > A - step) return;
+        if (step === A) {
+          if (leftM !== 0) return;
+          for (let ei = 0; ei < eqs.length; ei++) {
+            if (eqNeed[ei] !== 0) return;
+          }
+          configs.push(Uint8Array.from(assign));
+          return;
+        }
+        const inc = varToEqs[step];
+        for (let val = 0; val <= 1; val++) {
+          let ok = true;
+          for (let k = 0; k < inc.length; k++) {
+            const ei = inc[k];
+            eqNeed[ei] -= val;
+            eqRem[ei] -= 1;
+            if (eqNeed[ei] < 0 || eqNeed[ei] > eqRem[ei]) ok = false;
+          }
+          if (ok) {
+            assign[step] = val;
+            dfs(step + 1, leftM - val);
+          }
+          for (let k = 0; k < inc.length; k++) {
+            const ei = inc[k];
+            eqNeed[ei] += val;
+            eqRem[ei] += 1;
+          }
+        }
+      };
+
+      dfs(0, remMines);
+      if (configs.length === 0 || configs.length > maxConfigs) return null;
+
+      const K = configs.length;
+      // Precompute neighbor lists within activeCells + fixed certainMines count per active cell
+      const fixedMineNbrs = new Uint8Array(A);
+      const activeNbrs = Array.from({ length: A }, () => []);
+      for (let u = 0; u < A; u++) {
+        for (const nb of getNeighborsList(activeCells[u], rows, cols)) {
+          if (certainMines.has(nb)) fixedMineNbrs[u]++;
+          else if (activeMap.has(nb)) activeNbrs[u].push(activeMap.get(nb));
+        }
+      }
+
+      // Precompute digit[c][u] for every config c and active cell u
+      const digits = Array.from({ length: K }, (_, c) => {
+        const arr = new Uint8Array(A);
+        const cfg = configs[c];
+        for (let u = 0; u < A; u++) {
+          let cnt = fixedMineNbrs[u];
+          const nbs = activeNbrs[u];
+          for (let j = 0; j < nbs.length; j++) cnt += cfg[nbs[j]];
+          arr[u] = cnt;
+        }
+        return arr;
+      });
+
+      const memo = new Map();
+      let nodes = 0;
+      let aborted = false;
+
+      const popCountBig = (mask) => {
+        let cnt = 0;
+        let x = mask;
+        while (x > 0n) {
+          x &= x - 1n;
+          cnt++;
+        }
+        return cnt;
+      };
+
+      const solveState = (cfgMask, openMask) => {
+        if (aborted) return 0;
+        const key = `${cfgMask.toString(36)}:${openMask}`;
+        if (memo.has(key)) return memo.get(key);
+        if (++nodes > maxNodes) {
+          aborted = true;
+          return 0;
+        }
+
+        const totalC = popCountBig(cfgMask);
+        if (totalC <= 1) {
+          memo.set(key, 1.0);
+          return 1.0;
+        }
+
+        // Collect config indices in cfgMask
+        const cList = [];
+        for (let c = 0; c < K; c++) {
+          if ((cfgMask >> BigInt(c)) & 1n) cList.push(c);
+        }
+
+        // 1. Check for any 0% guaranteed safe unopened cell -> open deterministically!
+        for (let u = 0; u < A; u++) {
+          if ((openMask >> u) & 1) continue;
+          let hasMine = false;
+          for (let j = 0; j < cList.length; j++) {
+            if (configs[cList[j]][u]) { hasMine = true; break; }
+          }
+          if (!hasMine) {
+            const buckets = new Map();
+            for (let j = 0; j < cList.length; j++) {
+              const c = cList[j];
+              const d = digits[c][u];
+              buckets.set(d, (buckets.get(d) || 0n) | (1n << BigInt(c)));
+            }
+            let wr = 0;
+            const nextOpen = openMask | (1 << u);
+            for (const subMask of buckets.values()) {
+              wr += (popCountBig(subMask) / totalC) * solveState(subMask, nextOpen);
+              if (aborted) return 0;
+            }
+            memo.set(key, wr);
+            return wr;
+          }
+        }
+
+        // 2. No 0% safe cell -> evaluate every uncertain unopened cell and take max win rate
+        let bestWR = 0;
+        for (let u = 0; u < A; u++) {
+          if ((openMask >> u) & 1) continue;
+          let safeCount = 0;
+          const buckets = new Map();
+          for (let j = 0; j < cList.length; j++) {
+            const c = cList[j];
+            if (!configs[c][u]) {
+              safeCount++;
+              const d = digits[c][u];
+              buckets.set(d, (buckets.get(d) || 0n) | (1n << BigInt(c)));
+            }
+          }
+          if (safeCount === 0) continue; // 100% mine in this state
+          let wr = 0;
+          const nextOpen = openMask | (1 << u);
+          for (const subMask of buckets.values()) {
+            wr += (popCountBig(subMask) / totalC) * solveState(subMask, nextOpen);
+            if (aborted) return 0;
+          }
+          if (wr > bestWR) bestWR = wr;
+          if (bestWR >= 0.999999) break;
+        }
+
+        memo.set(key, bestWR);
+        return bestWR;
+      };
+
+      const fullCfgMask = (1n << BigInt(K)) - 1n;
+      const cellWinRates = new Map();
+      let bestLocal = -1;
+      let bestWR = -1;
+      let bestTieEntropy = -1;
+
+      for (let u = 0; u < A; u++) {
+        let safeCount = 0;
+        const buckets = new Map();
+        for (let c = 0; c < K; c++) {
+          if (!configs[c][u]) {
+            safeCount++;
+            const d = digits[c][u];
+            buckets.set(d, (buckets.get(d) || 0n) | (1n << BigInt(c)));
+          }
+        }
+        if (safeCount === 0) continue;
+        let wr = 0;
+        let ent = 0;
+        for (const subMask of buckets.values()) {
+          const cnt = popCountBig(subMask);
+          const q = cnt / safeCount;
+          if (q > 0) ent -= q * Math.log2(q);
+          wr += (cnt / K) * solveState(subMask, 1 << u);
+          if (aborted) return null;
+        }
+        cellWinRates.set(activeCells[u], wr);
+        if (wr > bestWR + 1e-9 || (Math.abs(wr - bestWR) <= 1e-9 && ent > bestTieEntropy)) {
+          bestWR = wr;
+          bestLocal = u;
+          bestTieEntropy = ent;
+        }
+      }
+
+      return {
+        exact: true,
+        winRate: Math.max(0, Math.min(1, bestWR)),
+        bestIdx: bestLocal >= 0 ? activeCells[bestLocal] : -1,
+        cellWinRates,
+        configCount: K,
+        configs,
+        digits,
+        activeCells,
+        activeMap,
+      };
+    }
+
+    /**
+     * Counts isolated unavoidable symmetric deadlocks (e.g. isolated 50/50 components)
+     * excluding the component containing `excludeIdx`, for mid/large endgame win-rate estimation.
+     */
+    function findExtraIsolatedDeadlocks(board, solverRes, excludeIdx) {
+      const { rows, cols, revealed } = board;
+      const N = rows * cols;
+      const getFrac = (idx) => {
+        const info = solverRes.cells.get(idx);
+        if (info) return info;
+        return {
+          num: solverRes.outsideMineWays,
+          den: solverRes.totalConfigurations,
+          certainty: solverRes.outsideProb.certainty,
+          value: solverRes.outsideProb.value,
+        };
+      };
+      const isActive = (idx) => !revealed[idx] && getFrac(idx).certainty !== 'mine';
+
+      const visited = new Uint8Array(N);
+      const visitedRev = new Uint8Array(N);
+      let prod = 1.0;
+      let deadlockCount = 0;
+      let deadlockCells = 0;
+
+      for (let start = 0; start < N; start++) {
+        if (visited[start] || !isActive(start)) continue;
+        const queue = [start];
+        visited[start] = 1;
+        const comp = [];
+        let containsExclude = false;
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          comp.push(cur);
+          if (cur === excludeIdx) containsExclude = true;
+          for (const nb of getNeighborsList(cur, rows, cols)) {
+            if (isActive(nb)) {
+              if (!visited[nb]) {
+                visited[nb] = 1;
+                queue.push(nb);
+              }
+            } else if (revealed[nb] && !visitedRev[nb]) {
+              visitedRev[nb] = 1;
+              for (const rnb of getNeighborsList(nb, rows, cols)) {
+                if (isActive(rnb) && !visited[rnb]) {
+                  visited[rnb] = 1;
+                  queue.push(rnb);
+                }
+              }
+            }
+          }
+        }
+
+        if (containsExclude || comp.length < 2 || comp.length > 8) continue;
+        // Check if every cell in this small isolated component has identical uncertain probability
+        const f0 = getFrac(comp[0]);
+        if (f0.certainty !== 'uncertain') continue;
+        let allEqual = true;
+        for (let k = 1; k < comp.length; k++) {
+          const fk = getFrac(comp[k]);
+          if (fk.certainty !== 'uncertain' || fk.num * f0.den !== f0.num * fk.den) {
+            allEqual = false;
+            break;
+          }
+        }
+        if (allEqual) {
+          const p = f0.value / 100;
+          prod *= Math.max(0.05, 1 - p);
+          deadlockCount++;
+          deadlockCells += comp.length;
+        }
+      }
+      return { prod, deadlockCount, deadlockCells };
+    }
+
+    /**
+     * Computes AI #1 recommended move (combining survival rate, 1-ply exact conditional
+     * Shannon entropy, 1-ply progress probability P_prog, expected newly deduced 0% cells,
+     * and exact/heuristic endgame win-rate estimation) when no 0% guaranteed safe cell exists.
+     */
+    function computeAIRecommendation(board, solverRes, options = {}) {
+      const { rows, cols, totalMines, revealed, numbers } = board;
+      const maxCandidates = options.maxCandidates ?? 10;
+      const timeBudgetMs = options.timeBudgetMs ?? 45;
+
+      if (!solverRes || !solverRes.hasRevealed || solverRes.safeCount > 0) {
+        return null;
+      }
+
+      const tStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const N = rows * cols;
+      const LOG2_9 = Math.log2(9);
+
+      // Step 1: Attempt exact small-endgame Expectimax tree if configuration space is small
+      const exactTree = solveExactSmallEndgame(board, solverRes);
+
+      // Step 2: Gather candidate cells (lowest-risk L1/L2 + strategic corner/edge outside cells)
+      const probOf = (idx) => {
+        const info = solverRes.cells.get(idx);
+        if (info) return info.value / 100;
+        return solverRes.outsideProb ? solverRes.outsideProb.value / 100 : 0.2;
+      };
+      const certaintyOf = (idx) => {
+        const info = solverRes.cells.get(idx);
+        if (info) return info.certainty;
+        return solverRes.outsideProb ? solverRes.outsideProb.certainty : 'uncertain';
+      };
+
+      const frontierCands = [];
+      for (const [idx, info] of solverRes.cells.entries()) {
+        if (info.certainty === 'uncertain') {
+          frontierCands.push({ idx, risk: info.value / 100, layer: info.layer });
+        }
+      }
+      frontierCands.sort((a, b) => a.risk - b.risk || a.layer - b.layer || a.idx - b.idx);
+
+      const minRisk = solverRes.bestGuess
+        ? solverRes.bestGuess.fmt.value / 100
+        : (frontierCands.length > 0 ? frontierCands[0].risk : solverRes.outsideProb.value / 100);
+
+      const selectedSet = new Set();
+      const candidateList = [];
+      const addCand = (idx, isOutside = false) => {
+        if (idx < 0 || selectedSet.has(idx) || revealed[idx] || certaintyOf(idx) === 'mine') return;
+        selectedSet.add(idx);
+        candidateList.push({ idx, risk: probOf(idx), isOutside });
+      };
+
+      if (exactTree && exactTree.exact && exactTree.bestIdx >= 0) {
+        addCand(exactTree.bestIdx, !solverRes.cells.has(exactTree.bestIdx));
+      }
+
+      for (const fc of frontierCands) {
+        if (candidateList.length >= Math.max(4, maxCandidates - 2)) break;
+        if (candidateList.length >= 4 && fc.risk > minRisk + 0.14) break;
+        addCand(fc.idx, false);
+      }
+
+      // Add up to 2 strategic outside cells (prefer corner with 3 neighbors, then edge with 5)
+      if (solverRes.outsideCount > 0 && solverRes.outsideProb.certainty === 'uncertain') {
+        const outRisk = solverRes.outsideProb.value / 100;
+        if (outRisk <= minRisk + 0.10 || candidateList.length < 3) {
+          let bestCorner = -1;
+          let bestEdge = -1;
+          let bestInterior = -1;
+          for (let i = 0; i < N; i++) {
+            if (revealed[i] || solverRes.cells.has(i)) continue;
+            const deg = getNeighborsList(i, rows, cols).length;
+            if (deg <= 3 && bestCorner < 0) bestCorner = i;
+            else if (deg <= 5 && bestEdge < 0) bestEdge = i;
+            else if (bestInterior < 0) bestInterior = i;
+            if (bestCorner >= 0 && bestEdge >= 0) break;
+          }
+          if (bestCorner >= 0) addCand(bestCorner, true);
+          if (bestEdge >= 0 && candidateList.length < maxCandidates) addCand(bestEdge, true);
+          else if (bestCorner < 0 && bestInterior >= 0 && candidateList.length < maxCandidates) addCand(bestInterior, true);
+        }
+      }
+
+      if (candidateList.length === 0) return null;
+
+      const p0 = solverRes.outsideProb ? solverRes.outsideProb.value / 100 : 0.2;
+      const fallbackNextRisk = frontierCands.length >= 2
+        ? Math.min(frontierCands[1].risk, Math.max(minRisk, p0))
+        : Math.max(minRisk, p0);
+
+      // Helper: fast Poisson-Binomial / Hypergeometric fallback for a candidate
+      const evalFastApprox = (idx, risk, isOutside) => {
+        const nbrs = getNeighborsList(idx, rows, cols);
+        const hiddenUncertain = [];
+        for (const nb of nbrs) {
+          if (!revealed[nb] && certaintyOf(nb) === 'uncertain') hiddenUncertain.push(nb);
+        }
+        const k = hiddenUncertain.length;
+        const survival = Math.max(0, 1 - risk);
+
+        // Exact Hypergeometric for pure outside cells, or Poisson-Binomial for mixed neighbors
+        let dist;
+        if (isOutside && solverRes.outsideCount > k) {
+          const U = Math.max(k + 1, solverRes.outsideCount - 1);
+          const R = Math.max(0, Math.min(U, Math.round(U * p0)));
+          dist = new Array(k + 1).fill(0);
+          const logDen = logChoose(U, k);
+          for (let v = 0; v <= k; v++) {
+            if (v <= R && k - v <= U - R) {
+              dist[v] = Math.exp(logChoose(R, v) + logChoose(U - R, k - v) - logDen);
+            }
+          }
+        } else {
+          dist = [1];
+          for (const nb of hiddenUncertain) {
+            const p = Math.max(0, Math.min(1, probOf(nb)));
+            const next = new Array(dist.length + 1).fill(0);
+            for (let j = 0; j < dist.length; j++) {
+              next[j] += dist[j] * (1 - p);
+              next[j + 1] += dist[j] * p;
+            }
+            dist = next;
+          }
+        }
+
+        let entropy = 0;
+        for (let v = 0; v < dist.length; v++) {
+          if (dist[v] > 1e-12) entropy -= dist[v] * Math.log2(dist[v]);
+        }
+        const q0 = dist[0] || 0;
+        const progressProb = k > 0 ? q0 : 0;
+        const expectedNewSafe = k * q0;
+        const twoStepSurvival = survival * (progressProb + (1 - progressProb) * (1 - fallbackNextRisk));
+        const normEnt = entropy / LOG2_9;
+        const aiScore = twoStepSurvival * (1 + 0.025 * normEnt + 0.015 * Math.log(1 + expectedNewSafe));
+
+        return {
+          idx,
+          mineRisk: risk,
+          survival,
+          entropy,
+          progressProb,
+          expectedNewSafe,
+          twoStepSurvival,
+          aiScore,
+          exact1Ply: isOutside,
+          exactWinRate: exactTree ? exactTree.cellWinRates.get(idx) ?? null : null,
+          isCorner: nbrs.length <= 3,
+          isOutside,
+        };
+      };
+
+      // Helper: exact 1-ply evaluation using exactTree configs OR exact BigInt solver
+      const evalExact1Ply = (idx, risk, isOutside) => {
+        const nbrs = getNeighborsList(idx, rows, cols);
+        const touchesFrontier = nbrs.some((nb) => revealed[nb] || solverRes.cells.has(nb));
+        if (isOutside && !touchesFrontier) {
+          return evalFastApprox(idx, risk, true);
+        }
+
+        const survival = Math.max(0, 1 - risk);
+
+        // Fast exact path if exactTree already enumerated all valid configs
+        if (exactTree && exactTree.exact && exactTree.activeMap.has(idx)) {
+          const u = exactTree.activeMap.get(idx);
+          const { configs, digits, activeCells } = exactTree;
+          const K = configs.length;
+          const buckets = new Map();
+          let safeTotal = 0;
+          for (let c = 0; c < K; c++) {
+            if (!configs[c][u]) {
+              safeTotal++;
+              const d = digits[c][u];
+              if (!buckets.has(d)) buckets.set(d, []);
+              buckets.get(d).push(c);
+            }
+          }
+          if (safeTotal === 0) return evalFastApprox(idx, risk, isOutside);
+
+          let entropy = 0;
+          let progressProb = 0;
+          let expectedNewSafe = 0;
+          let expectedNextSurv = 0;
+
+          for (const cArr of buckets.values()) {
+            const q = cArr.length / safeTotal;
+            if (q > 1e-12) entropy -= q * Math.log2(q);
+            // Count newly guaranteed 0% safe cells in this digit branch
+            let newSafe = 0;
+            let minNextRisk = 1.0;
+            for (let a = 0; a < activeCells.length; a++) {
+              if (a === u) continue;
+              let mCnt = 0;
+              for (let j = 0; j < cArr.length; j++) mCnt += configs[cArr[j]][a];
+              if (mCnt === 0) newSafe++;
+              else if (mCnt < cArr.length) {
+                const r = mCnt / cArr.length;
+                if (r < minNextRisk) minNextRisk = r;
+              }
+            }
+            if (newSafe > 0) {
+              progressProb += q;
+              expectedNewSafe += q * newSafe;
+              expectedNextSurv += q * 1.0;
+            } else {
+              expectedNextSurv += q * (1 - (minNextRisk < 1 ? minNextRisk : fallbackNextRisk));
+            }
+          }
+
+          const twoStepSurvival = survival * expectedNextSurv;
+          const normEnt = entropy / LOG2_9;
+          const aiScore = twoStepSurvival * (1 + 0.025 * normEnt + 0.015 * Math.log(1 + expectedNewSafe));
+          return {
+            idx,
+            mineRisk: risk,
+            survival,
+            entropy,
+            progressProb,
+            expectedNewSafe,
+            twoStepSurvival,
+            aiScore,
+            exact1Ply: true,
+            exactWinRate: exactTree.cellWinRates.get(idx) ?? null,
+            isCorner: nbrs.length <= 3,
+            isOutside,
+          };
+        }
+
+        // General exact 1-ply via BigInt totalConfigurations ratio
+        let knownMines = 0;
+        let uncertainCnt = 0;
+        for (const nb of nbrs) {
+          if (revealed[nb]) continue;
+          const cert = certaintyOf(nb);
+          if (cert === 'mine') knownMines++;
+          else if (cert === 'uncertain') uncertainCnt++;
+        }
+
+        if (uncertainCnt === 0) {
+          const twoStepSurvival = survival * (1 - fallbackNextRisk);
+          return {
+            idx,
+            mineRisk: risk,
+            survival,
+            entropy: 0,
+            progressProb: 0,
+            expectedNewSafe: 0,
+            twoStepSurvival,
+            aiScore: twoStepSurvival,
+            exact1Ply: true,
+            exactWinRate: null,
+            isCorner: nbrs.length <= 3,
+            isOutside,
+          };
+        }
+
+        const rev2 = revealed.slice();
+        const num2 = numbers.slice();
+        rev2[idx] = true;
+
+        const branches = [];
+        let sumWays = 0n;
+        let allExact = true;
+
+        for (let v = knownMines; v <= knownMines + uncertainCnt; v++) {
+          if (nowMs() - tStart > timeBudgetMs) {
+            allExact = false;
+            break;
+          }
+          num2[idx] = v;
+          const resV = solveMinesweeperProbabilities({
+            rows,
+            cols,
+            totalMines,
+            revealed: rev2,
+            numbers: num2,
+          });
+          if (!resV.exact) {
+            allExact = false;
+            break;
+          }
+          if (resV.totalConfigurations > 0n) {
+            sumWays += resV.totalConfigurations;
+            const nextBestRisk = resV.safeCount > 0
+              ? 0
+              : (resV.bestGuess ? resV.bestGuess.fmt.value / 100 : fallbackNextRisk);
+            branches.push({
+              v,
+              ways: resV.totalConfigurations,
+              newSafe: resV.safeCount,
+              nextBestRisk,
+            });
+          }
+        }
+
+        if (!allExact || sumWays === 0n) {
+          return evalFastApprox(idx, risk, isOutside);
+        }
+
+        let entropy = 0;
+        let progressProb = 0;
+        let expectedNewSafe = 0;
+        let expectedNextSurv = 0;
+        const SCALE = 1000000n;
+
+        for (const br of branches) {
+          const q = Number((br.ways * SCALE) / sumWays) / 1000000;
+          if (q > 1e-12) entropy -= q * Math.log2(q);
+          if (br.newSafe > 0) {
+            progressProb += q;
+            expectedNewSafe += q * br.newSafe;
+            expectedNextSurv += q * 1.0;
+          } else {
+            expectedNextSurv += q * (1 - br.nextBestRisk);
+          }
+        }
+
+        const twoStepSurvival = survival * expectedNextSurv;
+        const normEnt = entropy / LOG2_9;
+        const aiScore = twoStepSurvival * (1 + 0.025 * normEnt + 0.015 * Math.log(1 + expectedNewSafe));
+
+        return {
+          idx,
+          mineRisk: risk,
+          survival,
+          entropy,
+          progressProb,
+          expectedNewSafe,
+          twoStepSurvival,
+          aiScore,
+          exact1Ply: true,
+          exactWinRate: null,
+          isCorner: nbrs.length <= 3,
+          isOutside,
+        };
+      };
+
+      const evaluated = [];
+      const candidateMap = new Map();
+      for (const c of candidateList) {
+        const useExact = nowMs() - tStart <= timeBudgetMs;
+        const ev = useExact ? evalExact1Ply(c.idx, c.risk, c.isOutside) : evalFastApprox(c.idx, c.risk, c.isOutside);
+        evaluated.push(ev);
+        candidateMap.set(ev.idx, ev);
+      }
+
+      // Pick AI #1 recommendation
+      let best = evaluated[0];
+      if (exactTree && exactTree.exact && exactTree.bestIdx >= 0 && candidateMap.has(exactTree.bestIdx)) {
+        best = candidateMap.get(exactTree.bestIdx);
+      } else {
+        for (let i = 1; i < evaluated.length; i++) {
+          const cur = evaluated[i];
+          if (cur.aiScore > best.aiScore + 1e-9 || (Math.abs(cur.aiScore - best.aiScore) <= 1e-9 && cur.mineRisk < best.mineRisk)) {
+            best = cur;
+          }
+        }
+      }
+
+      // Build concise human-readable reason comparing AI #1 vs pure lowest-risk pick
+      const lowestIdx = solverRes.bestGuess ? solverRes.bestGuess.idx : best.idx;
+      const differsFromLowest = best.idx !== lowestIdx;
+      let reason = '';
+      if (exactTree && exactTree.exact) {
+        reason = differsFromLowest
+          ? `精确残局树最优：虽雷率略高，但通关胜率 ${(exactTree.winRate * 100).toFixed(2)}% 高于最低雷率格`
+          : `精确残局树最优解：理论最高通关胜率 ${(exactTree.winRate * 100).toFixed(2)}%`;
+      } else if (differsFromLowest) {
+        reason = `破局力更强：点开后 ${(best.progressProb * 100).toFixed(0)}% 概率立刻出 0% 安全格（熵 ${best.entropy.toFixed(2)} bit），两步生还率优于纯最低雷率格`;
+      } else if (best.isCorner && best.isOutside) {
+        reason = `外层角落优选：3 邻格出 0 开片概率 ${(best.progressProb * 100).toFixed(0)}%，兼顾低风险与破局收益`;
+      } else {
+        reason = `综合最优：生还率 ${(best.survival * 100).toFixed(1)}% · 破局率 ${(best.progressProb * 100).toFixed(0)}% · 信息熵 ${best.entropy.toFixed(2)} bit`;
+      }
+
+      // Step 4: Exact or Heuristic Endgame Win-Rate Estimation
+      let winRateInfo;
+      if (exactTree && exactTree.exact) {
+        const pct = exactTree.winRate * 100;
+        winRateInfo = {
+          exact: true,
+          value: pct,
+          label: `${pct.toFixed(2)}%`,
+          method: 'exact_tree',
+          configCount: exactTree.configCount,
+          deadlockCount: 0,
+        };
+      } else {
+        let unrevealedCnt = 0;
+        let certainMineCnt = 0;
+        for (let i = 0; i < N; i++) {
+          if (!revealed[i]) {
+            unrevealedCnt++;
+            if (certaintyOf(i) === 'mine') certainMineCnt++;
+          }
+        }
+        const { prod: deadlockProd, deadlockCount, deadlockCells } = findExtraIsolatedDeadlocks(board, solverRes, best.idx);
+        const activeUnknown = Math.max(0, unrevealedCnt - certainMineCnt - deadlockCells - Math.round(best.expectedNewSafe));
+        const estExtraGuesses = Math.max(0, (activeUnknown - 8) / 30);
+        const eta = 0.75;
+        const rawEst = best.twoStepSurvival * deadlockProd * Math.pow(Math.max(0.05, 1 - eta * p0), estExtraGuesses);
+        const pct = Math.max(0.1, Math.min(99.9, rawEst * 100));
+        winRateInfo = {
+          exact: false,
+          value: pct,
+          label: `~${pct.toFixed(1)}%`,
+          method: 'heuristic',
+          deadlockCount,
+          estExtraGuesses,
+        };
+      }
+
+      return {
+        best,
+        reason,
+        differsFromLowest,
+        winRate: winRateInfo,
+        candidates: candidateMap,
+        evaluatedCount: evaluated.length,
+        elapsedMs: nowMs() - tStart,
+      };
+    }
+
+
     function computeNumbersArray(mines, rows, cols) {
       const N = rows * cols;
       const nums = new Array(N).fill(0);
@@ -4645,6 +5549,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
     const elStatOutside = document.getElementById('stat-outside');
     const elStatBestGuess = document.getElementById('stat-best-guess');
     const elStatSolverBadge = document.getElementById('stat-solver-badge');
+    const elAiAdviceRow = document.getElementById('ai-advice-row');
+    const elAiBestCoord = document.getElementById('ai-best-coord');
+    const elAiBestMetrics = document.getElementById('ai-best-metrics');
+    const elAiWinratePill = document.getElementById('ai-winrate-pill');
+    const elAiBestReason = document.getElementById('ai-best-reason');
     const elReadoutMain = document.getElementById('readout-main');
     const elReadoutMeta = document.getElementById('readout-meta');
     const elSafe3x3SwitchTrack = document.getElementById('safe3x3-switch-track');
@@ -4772,6 +5681,33 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         return state.lostPreSolverResult || state.solverResult;
       }
       return state.solverResult;
+    }
+
+    function getDisplayedAIAdvice() {
+      if (!isProbVisibleNow()) return null;
+      if (state.activeTab === 'play' && state.status === 'won') return null;
+      const res = getDisplayedSolver();
+      if (!res || !res.hasRevealed || res.safeCount > 0) return null;
+      if (res._aiAdvice !== undefined) return res._aiAdvice;
+
+      const isPlayRevProb = state.activeTab === 'play' && state.status === 'lost' && state.playReviewView === 'prob';
+      const isChRevProb = state.activeTab === 'challenge' && state.chPhase === 'round_end' && state.chReviewView === 'prob';
+      const effRev = isPlayRevProb && state.lostPreRevealed
+        ? state.lostPreRevealed
+        : (isChRevProb && state.chLastPreMoveRevealed ? state.chLastPreMoveRevealed : state.revealed);
+
+      res._aiAdvice = computeAIRecommendation(
+        {
+          rows: state.rows,
+          cols: state.cols,
+          totalMines: state.totalMines,
+          revealed: effRev,
+          numbers: state.numbers,
+        },
+        res,
+        { maxCandidates: 10, timeBudgetMs: 45 }
+      );
+      return res._aiAdvice;
     }
 
     function syncProbSwitchVisual(checked) {
@@ -6419,11 +7355,16 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       const info = res.cells.get(idx);
       const isPlayRev = state.activeTab === 'play' && state.status === 'lost' && state.playReviewView === 'prob';
       const effRevealed = isPlayRev && state.lostPreRevealed ? state.lostPreRevealed[idx] : state.revealed[idx];
+      const ai = getDisplayedAIAdvice();
+      const aiCand = ai && ai.candidates ? ai.candidates.get(idx) : null;
+      const aiTag = aiCand
+        ? ` · ${ai.best.idx === idx ? '🤖 AI一选 · ' : ''}熵 ${aiCand.entropy.toFixed(2)} bit · 破局 ${(aiCand.progressProb * 100).toFixed(0)}%${aiCand.exactWinRate !== null ? ` · 胜率 ${(aiCand.exactWinRate * 100).toFixed(2)}%` : ''}`
+        : '';
       if (info) {
         const layerLabel = info.layer === 1 ? '外第 1 层（边界约束）' : '外第 2 层（全局余雷影响）';
         const flagNote = state.flagged[idx] ? ' · 已标旗' : '';
         const explodedNote = isPlayRev && idx === state.explodedIdx ? ' · 💥踩雷点' : (isPlayRev && state.mines[idx] ? ' · 💣实际为雷' : '');
-        elReadoutMain.textContent = `坐标 (${r}, ${c}) · ${layerLabel}${flagNote}${explodedNote} → 精确雷率：${info.detail}`;
+        elReadoutMain.textContent = `坐标 (${r}, ${c}) · ${layerLabel}${flagNote}${explodedNote} → 精确雷率：${info.detail}${aiTag}`;
         elReadoutMeta.textContent = `全局合法方案：${formatBigCount(res.totalConfigurations)}`;
         return;
       }
@@ -6434,7 +7375,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         return;
       }
       const outExplodedNote = isPlayRev && idx === state.explodedIdx ? ' · 💥踩雷点' : (isPlayRev && state.mines[idx] ? ' · 💣实际为雷' : '');
-      elReadoutMain.textContent = `坐标 (${r}, ${c}) · 位于外两层之外（第 3 层及以上，外层统一雷率 ${res.outsideProb.label}）${outExplodedNote}`;
+      elReadoutMain.textContent = `坐标 (${r}, ${c}) · 位于外两层之外（第 3 层及以上，外层统一雷率 ${res.outsideProb.label}）${outExplodedNote}${aiTag}`;
       elReadoutMeta.textContent = `全局合法方案：${formatBigCount(res.totalConfigurations)}`;
     }
 
@@ -6450,6 +7391,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
       elStatMine.textContent = res.mineCount;
 
       if (!res.hasRevealed) {
+        if (elAiAdviceRow) elAiAdviceRow.classList.add('hidden');
         elStatOutside.textContent = res.outsideProb.label;
         elStatBestGuess.textContent = '点击任意格开局';
         elStatSolverBadge.textContent = '就绪';
@@ -6480,10 +7422,30 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         elStatSolverBadge.style.color = 'var(--warning)';
       }
 
+      // Render AI #1 recommendation & Endgame Win-Rate when no 0% guaranteed safe cell exists
+      const ai = getDisplayedAIAdvice();
+      if (elAiAdviceRow) {
+        if (ai && ai.best) {
+          const ar = Math.floor(ai.best.idx / state.cols) + 1;
+          const ac = (ai.best.idx % state.cols) + 1;
+          elAiAdviceRow.classList.remove('hidden');
+          elAiBestCoord.textContent = `(${ar}, ${ac})`;
+          elAiBestMetrics.textContent = `雷率 ${(ai.best.mineRisk * 100).toFixed(2)}% · 熵 ${ai.best.entropy.toFixed(2)} bit · 破局 ${(ai.best.progressProb * 100).toFixed(0)}% · 期望新安全格 ${ai.best.expectedNewSafe.toFixed(1)}`;
+          elAiWinratePill.textContent = ai.winRate.exact
+            ? `精确残局胜率 ${ai.winRate.label}`
+            : `残局胜率估算 ${ai.winRate.label}`;
+          elAiBestReason.textContent = ai.reason;
+        } else {
+          elAiAdviceRow.classList.add('hidden');
+        }
+      }
+
       if (state.selectedIdx >= 0) {
         updateCellReadout(state.selectedIdx);
       } else {
-        elReadoutMain.textContent = '提示：实框为外第 1 层（紧邻已开格），虚框为外第 2 层；切至「🔍 详情」或悬停可看四位小数精确雷率。';
+        elReadoutMain.textContent = ai && ai.best
+          ? '提示：青框 🤖 为结合信息熵与破局率的 AI 一选，★ 为单步最低雷率；悬停或点选候选格可对比各格信息熵与破局率。'
+          : '提示：实框为外第 1 层（紧邻已开格），虚框为外第 2 层；切至「🔍 详情」或悬停可看四位小数精确雷率。';
         if (res.totalConfigurations > 0n) {
           elReadoutMeta.textContent = `外1层 ${res.layer1Count}格 · 外2层 ${res.layer2Count}格 · 合法方案 ${formatBigCount(res.totalConfigurations)}`;
         }
@@ -6575,6 +7537,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         (state.activeTab === 'challenge' && state.chPhase === 'round_end' && state.status === 'won' && state.chReviewView === 'truth');
 
       const showBestStar = showProbNow && !isLostTruthView && !isWonTruthView && !isPlayPreClean && !isChPreClean && res && res.hasRevealed && (res.safeCount === 0 || isChReviewProb || isPlayReviewProb) && res.minRiskCells.size > 0;
+      const aiAdviceNow = showProbNow && !isLostTruthView && !isWonTruthView && !isPlayPreClean && !isChPreClean ? getDisplayedAIAdvice() : null;
+      const aiBestIdx = aiAdviceNow && aiAdviceNow.best ? aiAdviceNow.best.idx : -1;
 
       for (let i = 0; i < N; i++) {
         const el = cellEls[i];
@@ -6594,6 +7558,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
         const probInfo = res ? res.cells.get(i) : null;
         const isTargetL1 = state.activeTab === 'challenge' && state.chTargetL1.has(i);
         const draftNum = state.draftMode ? state.draftMarks.get(i) : undefined;
+        const isAiBest = i === aiBestIdx;
 
         let cls = 'cell';
         let html = '';
@@ -6643,15 +7608,19 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 
             const layerTag = probInfo.layer === 2 ? '<span class="badge-corner-tl">L2</span>' : '';
             let trTag = '';
-            if (isBest) trTag = '<span class="badge-corner-tr" style="color:#d97706">★</span>';
+            if (isAiBest && isBest) trTag = '<span class="badge-corner-tr" style="color:#0891b2">🤖★</span>';
+            else if (isAiBest) trTag = '<span class="badge-corner-tr" style="color:#0891b2">🤖</span>';
+            else if (isBest) trTag = '<span class="badge-corner-tr" style="color:#d97706">★</span>';
             else if (isMine && !isUser) trTag = '<span class="badge-corner-tr">💣</span>';
             else if (isFlag) trTag = '<span class="badge-corner-tr">🚩</span>';
             const blTag = isUser ? '<span class="badge-corner-bl" style="color:#dc2626">💥你</span>' : '';
             html = `${layerTag}${trTag}${blTag}<span class="prob-text">${probInfo.label}</span>`;
-          } else if (isUser && res && res.outsideProb) {
+          } else if ((isUser || isAiBest) && res && res.outsideProb) {
             hasProbText = true;
             cls += res.outsideProb.value < 20 ? ' cell-prob-low' : (res.outsideProb.value < 45 ? ' cell-prob-mid' : ' cell-prob-high');
-            html = `<span class="badge-corner-bl" style="color:#dc2626">💥你</span><span class="prob-text">${res.outsideProb.label}</span>`;
+            const trTag = isAiBest ? '<span class="badge-corner-tr" style="color:#0891b2">🤖</span>' : '';
+            const blTag = isUser ? '<span class="badge-corner-bl" style="color:#dc2626">💥你</span>' : '';
+            html = `${trTag}${blTag}<span class="prob-text">${res.outsideProb.label}</span>`;
           } else if (isMine) {
             html = `<span class="badge-corner-tr" style="opacity:0.78">💣</span>${isFlag && draftNum === undefined ? '<span class="cell-icon">🚩</span>' : ''}`;
           } else if (isFlag) {
@@ -6660,6 +7629,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
 
           if (isUser && isBest) cls += ' cell-user-and-best';
           else if (isUser) cls += ' cell-user-pick';
+          else if (isAiBest) cls += ' cell-ai-pick';
           else if (isBest) cls += ' cell-best-pick';
         } else if (isChReviewProb && probInfo) {
           // Show pre-last-move probability overlay (even on the exploded cell!)
@@ -6673,14 +7643,17 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
           else cls += ' cell-prob-high';
 
           const layerTag = probInfo.layer === 2 ? '<span class="badge-corner-tl">L2</span>' : '';
-          const trTag = res.minRiskCells.has(i) ? '<span class="badge-corner-tr" style="color:#d97706">★</span>' : '';
+          const isBest = res.minRiskCells.has(i);
+          const trTag = isAiBest && isBest
+            ? '<span class="badge-corner-tr" style="color:#0891b2">🤖★</span>'
+            : (isAiBest ? '<span class="badge-corner-tr" style="color:#0891b2">🤖</span>' : (isBest ? '<span class="badge-corner-tr" style="color:#d97706">★</span>' : ''));
           const blTag = i === state.chLastPreMoveIdx ? '<span class="badge-corner-bl" style="color:#2563eb">你</span>' : '';
           html = `${layerTag}${trTag}${blTag}<span class="prob-text">${probInfo.label}</span>`;
 
           const isUser = i === state.chLastPreMoveIdx;
-          const isBest = res.minRiskCells.has(i);
           if (isUser && isBest) cls += ' cell-user-and-best';
           else if (isUser) cls += ' cell-user-pick';
+          else if (isAiBest) cls += ' cell-ai-pick';
           else if (isBest) cls += ' cell-best-pick';
         } else if (isRev) {
           const num = state.numbers[i];
@@ -6703,11 +7676,20 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monos
             const layerTag = probInfo.layer === 2 ? '<span class="badge-corner-tl">L2</span>' : '';
             let trTag = '';
             if (isFlag) trTag = '<span class="badge-corner-tr">🚩</span>';
+            else if (isAiBest && showBestStar && res.minRiskCells.has(i)) trTag = '<span class="badge-corner-tr" style="color:#0891b2">🤖★</span>';
+            else if (isAiBest) trTag = '<span class="badge-corner-tr" style="color:#0891b2">🤖</span>';
             else if (showBestStar && res.minRiskCells.has(i)) trTag = '<span class="badge-corner-tr" style="color:#d97706">★</span>';
 
             let blTag = '';
             if (isTrainRevealed && i === state.trainUserPick) blTag = '<span class="badge-corner-bl" style="color:#2563eb">你</span>';
             html = `${layerTag}${trTag}${blTag}<span class="prob-text">${probInfo.label}</span>`;
+            if (isAiBest && !isTrainRevealed) cls += ' cell-ai-pick';
+          } else if (showProbNow && isAiBest && res && res.outsideProb && state.status !== 'won') {
+            // AI #1 picked a strategic outside cell (e.g. 3-neighbor corner with high 0-opening chance)
+            hasProbText = true;
+            cls += res.outsideProb.value < 20 ? ' cell-prob-low' : (res.outsideProb.value < 45 ? ' cell-prob-mid' : ' cell-prob-high');
+            cls += ' cell-ai-pick';
+            html = `<span class="badge-corner-tr" style="color:#0891b2">🤖</span><span class="prob-text">${res.outsideProb.label}</span>`;
           } else {
             if (isTrainAnswering && probInfo) {
               cls += probInfo.layer === 1 ? ' cell-train-l1' : ' cell-train-l2';
